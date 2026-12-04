@@ -18,11 +18,8 @@ SmolRTSP_Response SmolRTSP_Response_uninit(void) {
     return self;
 }
 
-ssize_t SmolRTSP_Response_serialize(
-    const SmolRTSP_Response *restrict self, SmolRTSP_Writer w) {
-    assert(self);
-    assert(w.self && w.vptr);
-
+static ssize_t
+response_serialize(const SmolRTSP_Response *restrict self, SmolRTSP_Writer w) {
     ssize_t result = 0;
 
     CHK_WRITE_ERR(
@@ -51,6 +48,25 @@ ssize_t SmolRTSP_Response_serialize(
     if (!CharSlice99_is_empty(self->body)) {
         CHK_WRITE_ERR(result, VCALL(w, write, self->body));
     }
+
+    return result;
+}
+
+/*
+ * A reply is written in pieces -- the status line, each header, the body --
+ * and a TCP-interleaved transport shares the writer: it sends each RTP packet
+ * under the writer's lock, from whatever thread produced the media. Without
+ * the lock here a packet could land between two pieces ("RTSP/1.0", "$...",
+ * " 200 OK"), and the client could not parse the reply.
+ */
+ssize_t SmolRTSP_Response_serialize(
+    const SmolRTSP_Response *restrict self, SmolRTSP_Writer w) {
+    assert(self);
+    assert(w.self && w.vptr);
+
+    VCALL(w, lock);
+    const ssize_t result = response_serialize(self, w);
+    VCALL(w, unlock);
 
     return result;
 }

@@ -4,6 +4,9 @@
 
 #include "test_util.h"
 #include <greatest.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
 
 DEF_TEST_PARSE(SmolRTSP_Response)
 
@@ -75,7 +78,99 @@ TEST serialize_response(void) {
     PASS();
 }
 
+/* A writer that remembers whether every piece came while it was locked. */
+typedef struct {
+    char buffer[500];
+    int depth;
+    int unlocked_writes;
+    int locks;
+} LockCheckWriter;
+
+static ssize_t LockCheckWriter_write(VSelf, CharSlice99 data) {
+    VSELF(LockCheckWriter);
+    if (self->depth == 0)
+        self->unlocked_writes++;
+    strncat(self->buffer, data.ptr, data.len);
+    return data.len;
+}
+
+static void LockCheckWriter_lock(VSelf) {
+    VSELF(LockCheckWriter);
+    self->depth++;
+    self->locks++;
+}
+
+static void LockCheckWriter_unlock(VSelf) {
+    VSELF(LockCheckWriter);
+    self->depth--;
+}
+
+static size_t LockCheckWriter_filled(VSelf) {
+    VSELF(LockCheckWriter);
+    (void)self;
+    return 0;
+}
+
+static int
+LockCheckWriter_vwritef(VSelf, const char *restrict fmt, va_list ap) {
+    VSELF(LockCheckWriter);
+    if (self->depth == 0)
+        self->unlocked_writes++;
+    const size_t len = strlen(self->buffer);
+    return vsnprintf(self->buffer + len, sizeof self->buffer - len, fmt, ap);
+}
+
+static int LockCheckWriter_writef(VSelf, const char *restrict fmt, ...) {
+    VSELF(LockCheckWriter);
+    va_list ap;
+    va_start(ap, fmt);
+    const int ret = LockCheckWriter_vwritef(self, fmt, ap);
+    va_end(ap);
+    return ret;
+}
+
+impl(SmolRTSP_Writer, LockCheckWriter);
+
+/* An RTP packet sent between two pieces of a reply corrupts it, so the whole
+ * reply is written under the writer's lock, which the TCP transport takes
+ * for each packet. */
+TEST serialize_response_under_lock(void) {
+    LockCheckWriter lw = {0};
+
+    const SmolRTSP_Response response = {
+        .start_line =
+            {
+                .version = {1, 0},
+                .code = SMOLRTSP_STATUS_OK,
+                .reason = CharSlice99_from_str("OK"),
+            },
+        .header_map = SmolRTSP_HeaderMap_from_array({
+            {SMOLRTSP_HEADER_RANGE, CharSlice99_from_str("npt=now-")},
+        }),
+        .body = CharSlice99_from_str("x"),
+        .cseq = 3,
+    };
+
+    const ssize_t ret = SmolRTSP_Response_serialize(
+        &response, DYN(LockCheckWriter, SmolRTSP_Writer, &lw));
+
+    ASSERT(ret > 0);
+    ASSERT_EQ(1, lw.locks);
+    ASSERT_EQ(0, lw.depth);
+    ASSERT_EQ(0, lw.unlocked_writes);
+    ASSERT_STR_EQ(
+        "RTSP/1.0 200 OK\r\n"
+        "CSeq: 3\r\n"
+        "Content-Length: 1\r\n"
+        "Range: npt=now-\r\n"
+        "\r\nx",
+        lw.buffer);
+
+    PASS();
+}
+
 SUITE(types_response) {
     RUN_TEST(parse_response);
     RUN_TEST(serialize_response);
+    RUN_TEST(serialize_response_under_lock);
 }
