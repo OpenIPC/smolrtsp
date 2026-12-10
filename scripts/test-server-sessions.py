@@ -34,6 +34,23 @@ def teardown(session=12345):
     return ("TEARDOWN", "/", session, "")
 
 
+def options():
+    return ("OPTIONS", "/", 12345, "")
+
+
+def frame(payload_len, sent=None):
+    """Raw bytes of an interleaved frame on channel 0, cut to `sent` bytes of
+    payload if given. A case step that is `bytes` is sent as is, and the next
+    step waits until the server has read it."""
+    payload = bytes(payload_len if sent is None else sent)
+    return b"$\x00" + payload_len.to_bytes(2, "big") + payload
+
+
+# A case step that expects no reply and no close on the connection for a
+# while; it records "silent", "replied" or "closed".
+SILENCE = "silence"
+
+
 # (name, requests, expected status codes)
 CASES = [
     ("regular session", [setup(), setup("/video"), play(), teardown()], [200] * 4),
@@ -52,6 +69,12 @@ CASES = [
     ),
     ("SETUP and PLAY twice", [setup(), play(), setup(), play()], [200] * 4),
     ("SETUP while playing", [setup(), play(), setup()], [200] * 3),
+    # A frame that ends exactly at the end of the receive buffer used to leave
+    # the dispatcher slicing an empty buffer (GHSA-w29m-gr5p-fpgm).
+    ("empty interleaved frame, then OPTIONS", [frame(0), options()], [200]),
+    ("1-byte interleaved frame, then OPTIONS", [frame(1), options()], [200]),
+    ("32-byte interleaved frame, then OPTIONS", [frame(32), options()], [200]),
+    ("incomplete interleaved frame", [frame(32, sent=12), SILENCE], ["silent"]),
     ("SETUP repeated over UDP", [setup(transport=UDP)] * 20, [200] * 20),
     (
         "SETUP over UDP with a malformed session",
@@ -90,11 +113,52 @@ def request(conn, cseq, method, path, session, transport):
     return None
 
 
+def wait_read(conn):
+    """Waits until the server has read everything sent on `conn`: its socket's
+    receive queue in /proc/net/tcp is empty. libevent runs the read callback
+    before it reads again, so the bytes sent so far get dispatched on their own.
+    Without procfs, fall back to a pause."""
+    local = "%04X" % PORT
+    peer = "%04X" % conn.getsockname()[1]
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        try:
+            with open("/proc/net/tcp") as f:
+                rows = [line.split() for line in f.readlines()[1:]]
+        except OSError:
+            time.sleep(0.2)
+            return
+        for row in rows:
+            if row[1].endswith(":" + local) and row[2].endswith(":" + peer):
+                if int(row[4].split(":")[1], 16) == 0:
+                    return
+                break
+        time.sleep(0.01)
+    raise TimeoutError("the server did not read the bytes")
+
+
+def silence(conn, seconds=0.5):
+    conn.settimeout(seconds)
+    try:
+        return "replied" if conn.recv(65536) else "closed"
+    except socket.timeout:
+        return "silent"
+    finally:
+        conn.settimeout(3)
+
+
 def converse(requests):
     codes = []
     conn = connect()
     try:
         for cseq, req in enumerate(requests, 1):
+            if isinstance(req, bytes):
+                conn.sendall(req)
+                wait_read(conn)
+                continue
+            if req == SILENCE:
+                codes.append(silence(conn))
+                continue
             codes.append(request(conn, cseq, *req))
             if codes[-1] is None:
                 break
