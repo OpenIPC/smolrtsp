@@ -34,6 +34,18 @@ def teardown(session=12345):
     return ("TEARDOWN", "/", session, "")
 
 
+def options():
+    return ("OPTIONS", "/", 12345, "")
+
+
+def frame(payload_len, sent=None):
+    """Raw bytes of an interleaved frame on channel 0, cut to `sent` bytes of
+    payload if given. A case step that is `bytes` is sent as is, with no
+    response expected."""
+    payload = bytes(payload_len if sent is None else sent)
+    return b"$\x00" + payload_len.to_bytes(2, "big") + payload
+
+
 # (name, requests, expected status codes)
 CASES = [
     ("regular session", [setup(), setup("/video"), play(), teardown()], [200] * 4),
@@ -52,6 +64,12 @@ CASES = [
     ),
     ("SETUP and PLAY twice", [setup(), play(), setup(), play()], [200] * 4),
     ("SETUP while playing", [setup(), play(), setup()], [200] * 3),
+    # A frame that ends exactly at the end of the receive buffer used to leave
+    # the dispatcher slicing an empty buffer (GHSA-w29m-gr5p-fpgm).
+    ("empty interleaved frame, then OPTIONS", [frame(0), options()], [200]),
+    ("1-byte interleaved frame, then OPTIONS", [frame(1), options()], [200]),
+    ("32-byte interleaved frame, then OPTIONS", [frame(32), options()], [200]),
+    ("incomplete interleaved frame", [frame(32, sent=12)], []),
     ("SETUP repeated over UDP", [setup(transport=UDP)] * 20, [200] * 20),
     (
         "SETUP over UDP with a malformed session",
@@ -95,6 +113,10 @@ def converse(requests):
     conn = connect()
     try:
         for cseq, req in enumerate(requests, 1):
+            if isinstance(req, bytes):
+                conn.sendall(req)
+                time.sleep(0.2)  # Let the server read it on its own.
+                continue
             codes.append(request(conn, cseq, *req))
             if codes[-1] is None:
                 break
