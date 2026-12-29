@@ -6,21 +6,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-29
+
 ### Added
 
  - RTP JPEG / Motion JPEG payload format per [RFC 2435](https://datatracker.ietf.org/doc/html/rfc2435). New headers `smolrtsp/jpeg.h` (8-byte main JPEG header struct + 4-byte Quantization Table header struct + their serializers, RFC 2435 §3.1 / §3.1.8) and `smolrtsp/jpeg_transport.h` (`SmolRTSP_JpegTransport`, a thin packetizer over `SmolRTSP_RtpTransport`). `SmolRTSP_JpegTransport_send_frame` takes a pre-parsed `SmolRTSP_JpegFrame` -- type, Q, width/height in 8-pixel blocks, two optional quantization-table slices, scan-data slice -- splits the scan data into MTU-sized RTP packets, stamps the 24-bit Fragment Offset per packet, emits the QT block on the first packet only when Q >= 128, and sets the RTP marker bit on the final packet. The new `SMOLRTSP_WITH_JPEG` CMake option (default `ON`) gates the sources and propagates as a `PUBLIC` compile definition alongside the other five codec gates.
  - RFC 2435 §3.1.7 Restart Marker header, for Motion JPEG sources whose scan carries restart markers (a `DRI` marker plus inline `RSTn` markers -- e.g. the Logitech C920 and many UVC webcams). `smolrtsp/jpeg.h` gains `SmolRTSP_JpegRestartHeader` (16-bit Restart Interval, F/L bits, 14-bit Restart Count) with `SmolRTSP_JpegRestartHeader_serialize`, plus the `SMOLRTSP_JPEG_RESTART_HEADER_SIZE` and `SMOLRTSP_JPEG_TYPE_RESTART` (= 64) constants. `SmolRTSP_JpegFrame` gains a `restart_interval` field: set it non-zero and move `hdr.type` into `[64, 127]` (base type + `SMOLRTSP_JPEG_TYPE_RESTART`), and `SmolRTSP_JpegTransport_send_frame` emits the 4-byte Restart Marker header immediately after the main header on every packet, with F=L=1 and Restart Count `0x3FFF` -- the whole-frame-reassembly escape, since the packetizer splits scan data on arbitrary byte offsets rather than restart boundaries. Frames without restart markers (`restart_interval == 0`, `type < 64`) are unchanged. Without it the receiver reconstructs a JPEG lacking a `DRI` marker while the scan still contains `RSTn` markers, so its DC predictor desyncs at the first restart interval.
  - Per-codec compile-time gates: `SMOLRTSP_WITH_H264`, `SMOLRTSP_WITH_H265`, `SMOLRTSP_WITH_H266`, `SMOLRTSP_WITH_AV1`, `SMOLRTSP_WITH_JPEGXS`. Every option defaults to `ON` (no behaviour change for existing consumers). Switching one off removes the matching `.c` source from the build, the matching header from the umbrella `<smolrtsp.h>`, and -- for the H.26x family -- the matching `SmolRTSP_NalHeader` variant plus the per-codec arms in `SmolRTSP_NalTransportConfig`, `SmolRTSP_NalHeader_*`, and `SmolRTSP_NalTransport_send_packet`. At least one of `SMOLRTSP_WITH_H264 / _H265 / _H266` must remain `ON` (enforced by `FATAL_ERROR` at configure time). Each enabled option becomes a `PUBLIC` compile definition so callers see the same gates as the library. Lets downstream firmwares strip codecs no shipped sensor can produce -- OpenIPC's `hi3516ev200` lite build drops 4 KB of stripped binary with H.266 + AV1 + JPEG XS disabled.
+ - `SmolRTSP_RtpTransport_new_with_ssrc_ts_base`, a constructor that takes an explicit media clock origin, for a sender that has to relate two of its own streams ([#64](https://github.com/OpenIPC/smolrtsp/pull/64)).
+ - `smolrtsp_rtp_ts_from_sys_clock_us` and `SmolRTSP_RtpTransport_ts_from_sys_clock_us`, which export the system clock to RTP timestamp mapping, e.g. for an RTCP Sender Report ([#64](https://github.com/OpenIPC/smolrtsp/pull/64)).
+
+### Changed
+
+ - The UDP transport now owns its socket and closes it when dropped; it used to leak one socket per stream. Callers that close the descriptor themselves must stop doing so, and callers that share one descriptor between transports must `dup` it for each ([#51](https://github.com/OpenIPC/smolrtsp/pull/51)).
+ - RTP timestamps computed from the system clock start at a random origin, as [RFC 3550 §5.1](https://datatracker.ietf.org/doc/html/rfc3550#section-5.1) asks, instead of revealing the sender's uptime. Raw timestamps are not shifted ([#64](https://github.com/OpenIPC/smolrtsp/pull/64)).
+ - `SmolRTSP_Response_serialize` holds the writer's lock for the whole response, so an interleaved RTP packet sent from another thread can no longer land in the middle of one. A custom `SmolRTSP_Writer` whose write methods take the same lock needs that lock to be recursive ([#67](https://github.com/OpenIPC/smolrtsp/pull/67)).
+ - The TCP transport sends each interleaved frame with a single `write` call to the writer ([#55](https://github.com/OpenIPC/smolrtsp/pull/55)).
 
 ### Fixed
 
- - `interleaved=N` and `client_port=N` with a single value no longer leave the RTCP channel or port uninitialized: RTCP is `N + 1` per [RFC 2326 §12.39](https://datatracker.ietf.org/doc/html/rfc2326#section-12.39), and `255` / `65535`, which have no next value, are rejected.
- - The numeric, identifier and header-name matchers return Partial on empty input instead of reading one byte past it. A request that TCP split right after `RTSP/` could also be rejected with a spurious parse error when that stray byte was not a digit.
+ - RTP timestamps no longer drift for clock rates that are not a multiple of 1000 Hz: 44100 Hz advanced as if it were 44000, and rates below 1000 Hz stayed at zero ([#63](https://github.com/OpenIPC/smolrtsp/pull/63)).
+ - `interleaved=N` and `client_port=N` with a single value no longer leave the RTCP channel or port uninitialized: RTCP is `N + 1` per [RFC 2326 §12.39](https://datatracker.ietf.org/doc/html/rfc2326#section-12.39), and `255` / `65535`, which have no next value, are rejected. Reported by @goosvorbook (GHSA-9v6m-jp78-62jm).
+ - The numeric, identifier and header-name matchers return Partial on empty input instead of reading one byte past it. A request that TCP split right after `RTSP/` could also be rejected with a spurious parse error when that stray byte was not a digit. Reported by @goosvorbook (GHSA-9v6m-jp78-62jm).
  - The `<ctype.h>` classifiers in the matchers get an `unsigned char` value, so a byte >= 0x80 is no longer undefined behaviour.
  - A header value longer than `SMOLRTSP_MAX_HEADER_VALUE` is refused while it is still arriving, not only once its CRLF is found, so a value that never ends no longer keeps a request Partial indefinitely.
  - `Content-Length` is capped by the new `SMOLRTSP_MAX_CONTENT_LENGTH` (default 64 KiB, overridable) in requests and responses; `SIZE_MAX` used to be accepted and waited for.
  - The example server no longer crashes or leaks on out-of-order sessions: `TEARDOWN` before `PLAY` (NULL dereference), `Session: 0` matching a stream that was never SETUP, a repeated `PLAY` or `SETUP` (use-after-free after the client disconnects), and a `SETUP` that is not followed by `PLAY` or carries a malformed `Session` (leaked transport and UDP socket). A `TEARDOWN` now ends the session, so a later `PLAY` or `TEARDOWN` of it gets 454; `PLAY` of a stream that has reached its end gets 455 until it is SETUP again. The library itself is unaffected; code derived from the example should be updated. Reported by Dickson Wu (GHSA-mp34-pfv9-mm6f).
  - The example server picks up the smolrtsp-libevent fix for an assertion failure (`Slice99_new: Assertion 'ptr' failed`) when an interleaved frame (`$<channel><length><payload>`) ended exactly at the end of the receive buffer. Four bytes, `$\0\0\0`, from any unauthenticated peer aborted an assertion-enabled server. `scripts/test-server-sessions.py` now covers complete and incomplete frames. Reported by @zyzymicmic (GHSA-w29m-gr5p-fpgm).
+
+### Security
+
+ - Fix a remotely-triggerable stack-overflow denial of service in RTSP parsing (reported by [LL-V](https://github.com/LL-V), [#58](https://github.com/OpenIPC/smolrtsp/issues/58)). Attacker-controlled header values and numeric fields were copied onto the stack via unbounded `alloca` (`CharSlice99_alloca_c_str`), so a multi-megabyte `CSeq`/`Content-Length` could crash the process. Integer fields (`CSeq`, `Content-Length`, RTSP version, status code) are now parsed with a bounded, overflow-checked parser that also rejects a negative `Content-Length` (previously wrapped to `SIZE_MAX`), and header values longer than the new `SMOLRTSP_MAX_HEADER_VALUE` (default 1024, override-able) are rejected with the new `SmolRTSP_ParseError_HeaderValueTooLong` parse error. Versions up to and including 0.2.0 are affected.
 
 ## 0.2.0 - 2026-05-24
 
@@ -38,10 +54,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
  - Update the minimum required CMake version to 3.10.0 due to deprecation (see [metalang99/issues/33](https://github.com/hirrolot/metalang99/issues/33)).
  - Fix the `SmolRTSP_NalTransportConfig_default` value for H.265 ([PR #17](https://github.com/OpenIPC/smolrtsp/pull/17)).
-
-### Security
-
- - Fix a remotely-triggerable stack-overflow denial of service in RTSP parsing (reported by [LL-V](https://github.com/LL-V), [#58](https://github.com/OpenIPC/smolrtsp/issues/58)). Attacker-controlled header values and numeric fields were copied onto the stack via unbounded `alloca` (`CharSlice99_alloca_c_str`), so a multi-megabyte `CSeq`/`Content-Length` could crash the process. Integer fields (`CSeq`, `Content-Length`, RTSP version, status code) are now parsed with a bounded, overflow-checked parser that also rejects a negative `Content-Length` (previously wrapped to `SIZE_MAX`), and header values longer than the new `SMOLRTSP_MAX_HEADER_VALUE` (default 1024, override-able) are rejected with the new `SmolRTSP_ParseError_HeaderValueTooLong` parse error.
 
 ## 0.1.3 - 2023-03-12
 
