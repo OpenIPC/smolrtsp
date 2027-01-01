@@ -15,6 +15,7 @@ struct SmolRTSP_RtpTransport {
     uint32_t octet_count;
     uint32_t last_rtp_ts;
     uint8_t payload_ty;
+    bool has_sent;
     uint32_t clock_rate;
     uint64_t ts_base_us;
     SmolRTSP_Transport transport;
@@ -82,6 +83,7 @@ SmolRTSP_RtpTransport *SmolRTSP_RtpTransport_new_with_ssrc_ts_base(
     self->pkt_count = 0;
     self->octet_count = 0;
     self->last_rtp_ts = 0;
+    self->has_sent = false;
     self->payload_ty = payload_ty;
     self->clock_rate = clock_rate;
     self->ts_base_us = ts_base_us;
@@ -154,6 +156,7 @@ int SmolRTSP_RtpTransport_send_packet(
          * payload from the receiver's point of view. */
         self->octet_count += (uint32_t)(payload_header.len + payload.len);
         self->last_rtp_ts = rtp_ts;
+        self->has_sent = true;
     }
 
     return ret;
@@ -209,6 +212,18 @@ uint32_t SmolRTSP_RtpTransport_ts_from_sys_clock_us(
 
 bool SmolRTSP_RtpTransport_is_full(SmolRTSP_RtpTransport *self) {
     return VCALL(self->transport, is_full);
+}
+
+SmolRTSP_RtpSenderStats
+SmolRTSP_RtpTransport_sender_stats(const SmolRTSP_RtpTransport *self) {
+    assert(self);
+    return (SmolRTSP_RtpSenderStats){
+        .ssrc = self->ssrc,
+        .pkt_count = self->pkt_count,
+        .octet_count = self->octet_count,
+        .last_rtp_ts = self->last_rtp_ts,
+        .has_sent = self->has_sent,
+    };
 }
 
 uint32_t SmolRTSP_RtpTransport_ssrc(SmolRTSP_RtpTransport *self) {

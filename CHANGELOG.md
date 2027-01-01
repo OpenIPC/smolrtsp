@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+ - `SmolRTSP_RtpTransport_sender_stats` returns the SSRC, packet and octet counts, and last RTP timestamp in one call. Its `has_sent` flag distinguishes a timestamp of zero from a transport that has yet to send a packet successfully.
+
 ## 0.3.2 - 2027-01-01
 
 ### Fixed
