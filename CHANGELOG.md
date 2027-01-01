@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 0.3.1 - 2027-01-01
+
 ### Security
 
  - Fix out-of-bounds memory accesses when serializing an RTP header extension (GHSA-m3j2-jrfc-hxp6, reported by [11eggflower](https://github.com/11eggflower) and [A6y55](https://github.com/A6y55)). `SmolRTSP_RtpHeader_serialize` never stopped writing if `extension_payload_len` was 16384 or more, and both it and `SmolRTSP_RtpHeader_size` read that field in host byte order although it is documented to be in network byte order, so on a little-endian machine an extension of 1 word was taken for 256 and one of 64 words for 16384. Callers that set `extension_payload_len` in host byte order must now use `htons`. The library itself never sends header extensions; only applications that call these functions directly with `extension = true` are affected. Versions up to and including 0.3.0 are affected.
