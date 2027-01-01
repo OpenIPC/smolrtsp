@@ -693,10 +693,11 @@ Client_before(VSelf, SmolRTSP_Context *ctx, const SmolRTSP_Request *req) {
     (void)self;
     (void)ctx;
 
+    // Do not log the URI: it can carry credentials, such as `user:password@` or
+    // a token in the query.
     printf(
-        "%.*s %.*s CSeq=%" PRIu32 ".\n", (int)req->start_line.method.len,
-        req->start_line.method.ptr, (int)req->start_line.uri.len,
-        req->start_line.uri.ptr, req->cseq);
+        "%.*s CSeq=%" PRIu32 ".\n", (int)req->start_line.method.len,
+        req->start_line.method.ptr, req->cseq);
 
     return SmolRTSP_ControlFlow_Continue;
 }
