@@ -324,6 +324,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Creates a new TCP transport. </p>
+<p>An interleaved frame carries at most 65535 bytes. To transmit more at once, including the RTP header, is an error: nothing is written, <span class="tt">transmit</span> returns -1 and sets <span class="tt">errno</span> to <span class="tt">EMSGSIZE</span>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">w</td><td>The writer to be provided with data. </td></tr>
