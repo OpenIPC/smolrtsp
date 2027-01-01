@@ -414,6 +414,7 @@ Functions</h2></td></tr>
 <li>Invoke the <span class="tt">after</span> method of <code class="param">controller</code>. Here you automatically receive the return value of <span class="tt">smolrtsp_respond_*</span> (invoked during one of the previous steps). If it is &lt;0, it means that something bad happened so that the handler has not been able to respond properly.</li>
 <li>Drop the request context.</li>
 </ol>
+<p>If there is no memory for the context, this tries to respond with 500 Internal Server Error, and invokes no method of <code class="param">controller</code>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">conn</td><td>The writer to send RTSP responses. </td></tr>

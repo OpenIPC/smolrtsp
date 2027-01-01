@@ -358,6 +358,7 @@ ssize_t&#160;</td><td class="memItemRight" valign="bottom"><b>smolrtsp_respond_i
   </table>
   </dd>
 </dl>
+<dl class="section return"><dt>Returns</dt><dd>The context or <span class="tt">NULL</span> if there is no memory for it.</dd></dl>
 <dl class="section pre"><dt>Precondition</dt><dd><span class="tt">w.self &amp;&amp; w.vptr</span> </dd></dl>
 
 </div>
@@ -399,7 +400,7 @@ ssize_t&#160;</td><td class="memItemRight" valign="bottom"><b>smolrtsp_respond_i
 <dl class="section pre"><dt>Precondition</dt><dd><span class="tt">ctx != NULL</span> </dd>
 <dd>
 <code class="param">reason</code> is a null-terminated string.</dd></dl>
-<dl class="section return"><dt>Returns</dt><dd>The number of bytes written or a negative value on error. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The number of bytes written or a negative value on error. If a header could not be added for lack of memory, this tries to respond with 500 Internal Server Error instead, returns -1 and sets <span class="tt">errno</span> to <span class="tt">ENOMEM</span>. </dd></dl>
 
 </div>
 </div>
