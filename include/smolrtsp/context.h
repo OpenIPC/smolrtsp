@@ -28,6 +28,8 @@ typedef struct SmolRTSP_Context SmolRTSP_Context;
  * @param[in] w The writer to be provided with the response.
  * @param[in] cseq The sequence number for an RTSP request/response pair.
  *
+ * @return The context or `NULL` if there is no memory for it.
+ *
  * @pre `w.self && w.vptr`
  */
 SmolRTSP_Context *
@@ -106,7 +108,9 @@ void smolrtsp_body(SmolRTSP_Context *ctx, SmolRTSP_MessageBody body);
  * @pre `ctx != NULL`
  * @pre @p reason is a null-terminated string.
  *
- * @return The number of bytes written or a negative value on error.
+ * @return The number of bytes written or a negative value on error. If a header
+ * could not be added for lack of memory, this tries to respond with 500
+ * Internal Server Error instead, returns -1 and sets `errno` to `ENOMEM`.
  */
 ssize_t smolrtsp_respond(
     SmolRTSP_Context *ctx, SmolRTSP_StatusCode code, const char *reason);
