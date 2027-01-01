@@ -1,5 +1,7 @@
 #include <smolrtsp/controller.h>
 
+#include "context_priv.h"
+
 #include <assert.h>
 
 void smolrtsp_dispatch(
@@ -10,6 +12,10 @@ void smolrtsp_dispatch(
     assert(req);
 
     SmolRTSP_Context *ctx = SmolRTSP_Context_new(conn, req->cseq);
+    if (!ctx) {
+        smolrtsp_respond_out_of_memory(conn, req->cseq);
+        return;
+    }
 
     if (VCALL(controller, before, ctx, req) == SmolRTSP_ControlFlow_Break) {
         goto after;
