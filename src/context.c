@@ -7,6 +7,7 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,19 +99,17 @@ void smolrtsp_body(SmolRTSP_Context *ctx, SmolRTSP_MessageBody body) {
 }
 
 void smolrtsp_respond_out_of_memory(SmolRTSP_Writer w, uint32_t cseq) {
-    const SmolRTSP_Response response = {
-        .start_line =
-            {
-                .version = {.major = 1, .minor = 0},
-                .code = SMOLRTSP_STATUS_INTERNAL_SERVER_ERROR,
-                .reason = CharSlice99_from_str("Internal error"),
-            },
-        .header_map = SmolRTSP_HeaderMap_empty(),
-        .body = SmolRTSP_MessageBody_empty(),
-        .cseq = cseq,
-    };
+    // `writef` can allocate inside libc, so format on the stack.
+    char response[64];
+    const int len = snprintf(
+        response, sizeof response,
+        "RTSP/1.0 %d Internal error\r\nCSeq: %" PRIu32 "\r\n\r\n",
+        SMOLRTSP_STATUS_INTERNAL_SERVER_ERROR, cseq);
+    assert(len > 0 && (size_t)len < sizeof response);
 
-    const ssize_t ret = SmolRTSP_Response_serialize(&response, w);
+    VCALL(w, lock);
+    const ssize_t ret = VCALL(w, write, CharSlice99_new(response, len));
+    VCALL(w, unlock);
     (void)ret;
 }
 

@@ -95,11 +95,12 @@ TEST respond_without_header(void) {
     smolrtsp_header(ctx, SMOLRTSP_HEADER_SERVER, "first");
     fail_malloc = true;
     smolrtsp_header(ctx, SMOLRTSP_HEADER_SESSION, "%d", 42);
-    fail_malloc = false;
 
     errno = 0;
     const ssize_t ret = smolrtsp_respond_ok(ctx);
     const int err = errno;
+    fail_malloc = false;
+
     const ssize_t ctx_ret = SmolRTSP_Context_get_ret(ctx);
     VTABLE(SmolRTSP_Context, SmolRTSP_Droppable).drop(ctx);
 
