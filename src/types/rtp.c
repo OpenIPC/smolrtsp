@@ -3,6 +3,8 @@
 #include <assert.h>
 #include <string.h>
 
+#include <arpa/inet.h>
+
 #include <slice99.h>
 
 #define RTP_HEADER_VERSION_SHIFT   6
@@ -27,7 +29,7 @@ size_t SmolRTSP_RtpHeader_size(SmolRTSP_RtpHeader self) {
     if (self.extension) {
         size += sizeof(self.extension_profile) +
                 sizeof(self.extension_payload_len) +
-                self.extension_payload_len * sizeof(uint32_t);
+                ntohs(self.extension_payload_len) * sizeof(uint32_t);
     }
 
     return size;
@@ -87,9 +89,11 @@ uint8_t *SmolRTSP_RtpHeader_serialize(
         buffer = SLICE99_APPEND(buffer, self.extension_profile);
         buffer = SLICE99_APPEND(buffer, self.extension_payload_len);
 
-        for (uint16_t i = 0; i < self.extension_payload_len * sizeof(uint32_t);
-             i++) {
-            buffer = SLICE99_APPEND(buffer, self.extension_payload[i]);
+        const size_t extension_size =
+            ntohs(self.extension_payload_len) * sizeof(uint32_t);
+        if (extension_size > 0) {
+            buffer = SLICE99_APPEND_ARRAY(
+                buffer, self.extension_payload, extension_size);
         }
     }
 
