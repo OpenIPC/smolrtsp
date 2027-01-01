@@ -124,12 +124,10 @@ uint32_t *&#160;</td><td class="memItemRight" valign="bottom"><b>csrc</b></td></
 <tr class="memdesc:a74a4b5c43941d279f1c8ab304b626d4c"><td class="mdescLeft">&#160;</td><td class="mdescRight">(32 bits each, the number of entries is indicated by the CSRC count field) Contributing source IDs enumerate contributing sources to a stream which has been generated from multiple sources. <br /></td></tr>
 <tr class="memitem:aa7f1d1bff5efb34dc92021ac22ece08a" id="r_aa7f1d1bff5efb34dc92021ac22ece08a"><td class="memItemLeft" align="right" valign="top">uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa7f1d1bff5efb34dc92021ac22ece08a">extension_profile</a></td></tr>
 <tr class="memdesc:aa7f1d1bff5efb34dc92021ac22ece08a"><td class="mdescLeft">&#160;</td><td class="mdescRight">(optional, presence indicated by Extension field) The first 32-bit word contains a profile-specific identifier (16 bits) and a length specifier (16 bits) that indicates the length of the extension in 32-bit units, excluding the 32 bits of the extension header.  <br /></td></tr>
-<tr class="memitem:adf20f3c83dde2f901e924c9c1a35d9bd" id="r_adf20f3c83dde2f901e924c9c1a35d9bd"><td class="memItemLeft" align="right" valign="top"><a id="adf20f3c83dde2f901e924c9c1a35d9bd" name="adf20f3c83dde2f901e924c9c1a35d9bd"></a>
-uint16_t&#160;</td><td class="memItemRight" valign="bottom"><b>extension_payload_len</b></td></tr>
-<tr class="memdesc:adf20f3c83dde2f901e924c9c1a35d9bd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Indicates the length of the extension in 32-bit units. <br /></td></tr>
-<tr class="memitem:ac9287fd400a0e1803f0e1552b74ac0d5" id="r_ac9287fd400a0e1803f0e1552b74ac0d5"><td class="memItemLeft" align="right" valign="top"><a id="ac9287fd400a0e1803f0e1552b74ac0d5" name="ac9287fd400a0e1803f0e1552b74ac0d5"></a>
-uint8_t *&#160;</td><td class="memItemRight" valign="bottom"><b>extension_payload</b></td></tr>
-<tr class="memdesc:ac9287fd400a0e1803f0e1552b74ac0d5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The pointer to extension header data. <br /></td></tr>
+<tr class="memitem:adf20f3c83dde2f901e924c9c1a35d9bd" id="r_adf20f3c83dde2f901e924c9c1a35d9bd"><td class="memItemLeft" align="right" valign="top">uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adf20f3c83dde2f901e924c9c1a35d9bd">extension_payload_len</a></td></tr>
+<tr class="memdesc:adf20f3c83dde2f901e924c9c1a35d9bd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Indicates the length of the extension in 32-bit units.  <br /></td></tr>
+<tr class="memitem:ac9287fd400a0e1803f0e1552b74ac0d5" id="r_ac9287fd400a0e1803f0e1552b74ac0d5"><td class="memItemLeft" align="right" valign="top">uint8_t *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac9287fd400a0e1803f0e1552b74ac0d5">extension_payload</a></td></tr>
+<tr class="memdesc:ac9287fd400a0e1803f0e1552b74ac0d5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The pointer to extension header data.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>An RTP header. </p>
@@ -149,6 +147,40 @@ uint8_t *&#160;</td><td class="memItemRight" valign="bottom"><b>extension_payloa
 
 <p>(1 bit) Indicates presence of an extension header between the header and payload data. </p>
 <p>The extension header is application or profile specific. </p>
+
+</div>
+</div>
+<a id="ac9287fd400a0e1803f0e1552b74ac0d5" name="ac9287fd400a0e1803f0e1552b74ac0d5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac9287fd400a0e1803f0e1552b74ac0d5">&#9670;&#160;</a></span>extension_payload</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint8_t* SmolRTSP_RtpHeader::extension_payload</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The pointer to extension header data. </p>
+<p>Must be at least of size <span class="tt">ntohs(extension_payload_len) * 4</span>. Can be <span class="tt">NULL</span> if the length is zero. </p>
+
+</div>
+</div>
+<a id="adf20f3c83dde2f901e924c9c1a35d9bd" name="adf20f3c83dde2f901e924c9c1a35d9bd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adf20f3c83dde2f901e924c9c1a35d9bd">&#9670;&#160;</a></span>extension_payload_len</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint16_t SmolRTSP_RtpHeader::extension_payload_len</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Indicates the length of the extension in 32-bit units. </p>
+<p>Like the other numerical fields, this is in network byte order: set it with <span class="tt">htons</span>. </p>
 
 </div>
 </div>
