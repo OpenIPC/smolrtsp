@@ -46,6 +46,10 @@ interface99(SmolRTSP_Transport);
 /**
  * Creates a new TCP transport.
  *
+ * An interleaved frame carries at most 65535 bytes. To transmit more at once,
+ * including the RTP header, is an error: nothing is written, `transmit` returns
+ * -1 and sets `errno` to `EMSGSIZE`.
+ *
  * @param[in] w The writer to be provided with data.
  * @param[in] channel_id A one-byte channel identifier, as defined in
  * <https://datatracker.ietf.org/doc/html/rfc2326#section-10.12>.

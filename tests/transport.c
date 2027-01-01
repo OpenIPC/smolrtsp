@@ -3,6 +3,7 @@
 #include <greatest.h>
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -52,6 +53,43 @@ TEST check_tcp(void) {
 
     CHECK_CALL(test_transport(tcp, fds[1], sizeof expected, expected));
 
+    close(fds[0]);
+    close(fds[1]);
+    PASS();
+}
+
+// A frame has a 16-bit length, so a longer packet must not be sent at all.
+TEST check_tcp_max_frame(void) {
+    int fds[2];
+    const bool socketpair_ok = socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0;
+    ASSERT(socketpair_ok);
+
+    SmolRTSP_Transport tcp =
+        smolrtsp_transport_tcp(smolrtsp_fd_writer(&fds[0]), 5, 0);
+
+    static char data[UINT16_MAX], received[4 + UINT16_MAX + 1];
+    memset(data, 'x', sizeof data);
+
+    struct iovec bufs[] = {
+        {.iov_base = data, .iov_len = sizeof data},
+        {.iov_base = "y", .iov_len = 1},
+    };
+
+    const SmolRTSP_IoVecSlice too_long = Slice99_typed_from_array(bufs);
+    errno = 0;
+    ASSERT_EQ(-1, VCALL(tcp, transmit, too_long));
+    ASSERT_EQ(EMSGSIZE, errno);
+    ASSERT_EQ(-1, recv(fds[1], received, sizeof received, MSG_DONTWAIT));
+
+    const SmolRTSP_IoVecSlice longest = {.ptr = bufs, .len = 1};
+    ASSERT_EQ(0, VCALL(tcp, transmit, longest));
+    ASSERT_EQ(
+        (ssize_t)(4 + sizeof data),
+        recv(fds[1], received, 4 + sizeof data, MSG_WAITALL));
+    ASSERT_MEM_EQ("$\x05\xff\xff", received, 4);
+    ASSERT_MEM_EQ(data, received + 4, sizeof data);
+
+    VCALL_SUPER(tcp, SmolRTSP_Droppable, drop);
     close(fds[0]);
     close(fds[1]);
     PASS();
@@ -109,6 +147,7 @@ TEST sockaddr_get_unknown(void) {
 
 SUITE(transport) {
     RUN_TEST(check_tcp);
+    RUN_TEST(check_tcp_max_frame);
     RUN_TEST(check_udp);
     RUN_TEST(sockaddr_get_ipv4);
     RUN_TEST(sockaddr_get_ipv6);
