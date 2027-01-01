@@ -2,6 +2,7 @@
 
 #include <alloca.h>
 #include <assert.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -49,6 +50,12 @@ static int SmolRTSP_TcpTransport_transmit(VSelf, SmolRTSP_IoVecSlice bufs) {
     assert(self);
 
     const size_t total_bytes = SmolRTSP_IoVecSlice_len(bufs);
+    if (total_bytes > UINT16_MAX) {
+        // The length field of an interleaved frame has 16 bits. A truncated
+        // length would make the peer take the rest of the data for new frames.
+        errno = EMSGSIZE;
+        return -1;
+    }
 
     const uint32_t header =
         smolrtsp_interleaved_header(self->channel_id, htons(total_bytes));
