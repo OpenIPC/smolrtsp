@@ -33,6 +33,7 @@ add_executable(
   types/rtsp_version.c
   types/status_code.c
   types/sdp.c
+  types/rtp.c
   types/rtcp.c
   types/test_util.h
   nal/h264.c
@@ -58,6 +59,13 @@ if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
   target_compile_options(tests PRIVATE -Wall -Wextra -fsanitize=address)
 elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
   target_compile_options(tests PRIVATE -Wall -Wextra -fsanitize=address -Wno-misleading-indentation)
+endif()
+
+# Instrument the library too: otherwise ASan only sees its calls to intercepted
+# functions such as `memcpy`, not its own loads and stores.
+if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+  target_compile_options(smolrtsp PRIVATE -fsanitize=address)
+  target_link_options(smolrtsp PRIVATE -fsanitize=address)
 endif()
 
 target_link_options(tests PRIVATE -fsanitize=address)

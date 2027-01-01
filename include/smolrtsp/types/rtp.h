@@ -104,11 +104,15 @@ typedef struct {
 
     /**
      * Indicates the length of the extension in 32-bit units.
+     *
+     * Like the other numerical fields, this is in network byte order: set it
+     * with `htons`.
      */
     uint16_t extension_payload_len;
 
     /**
-     * The pointer to extension header data.
+     * The pointer to extension header data. Must be at least of size
+     * `ntohs(extension_payload_len) * 4`. Can be `NULL` if the length is zero.
      */
     uint8_t *extension_payload;
 } SmolRTSP_RtpHeader;
