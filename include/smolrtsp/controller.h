@@ -132,8 +132,8 @@ interface99(SmolRTSP_Controller);
  * the handler has not been able to respond properly.
  *  5. Drop the request context.
  *
- * If there is no memory for the context, this tries to respond with 500 Internal
- * Server Error, and invokes no method of @p controller.
+ * If there is no memory for the context, this tries to respond with 500
+ * Internal Server Error, and invokes no method of @p controller.
  *
  * @param[out] conn The writer to send RTSP responses.
  * @param[in] controller The controller to handle the incoming request @p req.
