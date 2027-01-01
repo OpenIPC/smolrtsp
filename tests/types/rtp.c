@@ -32,35 +32,17 @@ TEST serialize_without_extension(void) {
     PASS();
 }
 
-/*
- * Both buffers are allocated at their exact sizes, so that ASan catches any
- * access past the end of either.
- */
-TEST serialize_extension(size_t words) {
-    const size_t payload_size = words * sizeof(uint32_t);
-    const size_t expected_size = BASE_SIZE + EXTENSION_SIZE + payload_size;
-
-    uint8_t *payload = NULL;
-    if (payload_size > 0) {
-        payload = malloc(payload_size);
-        ASSERT(payload);
-        for (size_t i = 0; i < payload_size; i++) {
-            payload[i] = (uint8_t)(i * 7 + (i >> 8));
-        }
-    }
-
+static enum greatest_test_res check_extension(
+    size_t words, const uint8_t *payload, uint8_t *buffer, size_t buffer_size) {
     const SmolRTSP_RtpHeader header = {
         .version = 2,
         .extension = true,
         .extension_profile = htons(0xbede),
         .extension_payload_len = htons((uint16_t)words),
-        .extension_payload = payload,
+        .extension_payload = (uint8_t *)payload,
     };
 
-    ASSERT_EQ_FMT(expected_size, SmolRTSP_RtpHeader_size(header), "%zu");
-
-    uint8_t *buffer = malloc(expected_size);
-    ASSERT(buffer);
+    ASSERT_EQ_FMT(buffer_size, SmolRTSP_RtpHeader_size(header), "%zu");
     ASSERT_EQ(buffer, SmolRTSP_RtpHeader_serialize(header, buffer));
 
     ASSERT_EQ_FMT(0x90, buffer[0], "0x%02x");
@@ -68,14 +50,42 @@ TEST serialize_extension(size_t words) {
     ASSERT_EQ_FMT(0xde, buffer[BASE_SIZE + 1], "0x%02x");
     ASSERT_EQ_FMT((int)(words >> 8), buffer[BASE_SIZE + 2], "0x%02x");
     ASSERT_EQ_FMT((int)(words & 0xff), buffer[BASE_SIZE + 3], "0x%02x");
-    if (payload_size > 0) {
+    if (words > 0) {
         ASSERT_MEM_EQ(
-            payload, buffer + BASE_SIZE + EXTENSION_SIZE, payload_size);
+            payload, buffer + BASE_SIZE + EXTENSION_SIZE,
+            words * sizeof(uint32_t));
     }
 
-    free(buffer);
-    free(payload);
     PASS();
+}
+
+/*
+ * Both buffers are allocated at their exact sizes, so that ASan catches any
+ * access past the end of either.
+ */
+TEST serialize_extension(size_t words) {
+    const size_t payload_size = words * sizeof(uint32_t);
+    const size_t buffer_size = BASE_SIZE + EXTENSION_SIZE + payload_size;
+
+    uint8_t *payload = payload_size > 0 ? malloc(payload_size) : NULL;
+    uint8_t *buffer = malloc(buffer_size);
+    if (!buffer || (payload_size > 0 && !payload)) {
+        free(payload);
+        free(buffer);
+        FAILm("malloc");
+    }
+
+    // Mix in all the bits of the offset, so that no two 64 KiB blocks match.
+    for (size_t i = 0; i < payload_size; i++) {
+        payload[i] = (uint8_t)(i * 7 + (i >> 8) + (i >> 16));
+    }
+
+    const enum greatest_test_res res =
+        check_extension(words, payload, buffer, buffer_size);
+
+    free(payload);
+    free(buffer);
+    return res;
 }
 
 SUITE(types_rtp) {

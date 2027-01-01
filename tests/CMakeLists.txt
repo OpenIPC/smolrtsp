@@ -61,6 +61,13 @@ elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
   target_compile_options(tests PRIVATE -Wall -Wextra -fsanitize=address -Wno-misleading-indentation)
 endif()
 
+# Instrument the library too: otherwise ASan only sees its calls to intercepted
+# functions such as `memcpy`, not its own loads and stores.
+if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+  target_compile_options(smolrtsp PRIVATE -fsanitize=address)
+  target_link_options(smolrtsp PRIVATE -fsanitize=address)
+endif()
+
 target_link_options(tests PRIVATE -fsanitize=address)
 
 target_link_libraries(tests smolrtsp)
