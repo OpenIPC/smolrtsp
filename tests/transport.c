@@ -60,14 +60,15 @@ TEST check_tcp(void) {
 
 // A frame has a 16-bit length, so a longer packet must not be sent at all.
 TEST check_tcp_max_frame(void) {
-    int fds[2];
-    const bool socketpair_ok = socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0;
-    ASSERT(socketpair_ok);
+    // Unlike a socket, a file cannot block the writer.
+    FILE *file = tmpfile();
+    ASSERT(file);
+    int fd = fileno(file);
 
     SmolRTSP_Transport tcp =
-        smolrtsp_transport_tcp(smolrtsp_fd_writer(&fds[0]), 5, 0);
+        smolrtsp_transport_tcp(smolrtsp_fd_writer(&fd), 5, 0);
 
-    static char data[UINT16_MAX], received[4 + UINT16_MAX + 1];
+    static char data[UINT16_MAX], written[4 + UINT16_MAX + 1];
     memset(data, 'x', sizeof data);
 
     struct iovec bufs[] = {
@@ -79,19 +80,17 @@ TEST check_tcp_max_frame(void) {
     errno = 0;
     ASSERT_EQ(-1, VCALL(tcp, transmit, too_long));
     ASSERT_EQ(EMSGSIZE, errno);
-    ASSERT_EQ(-1, recv(fds[1], received, sizeof received, MSG_DONTWAIT));
+    ASSERT_EQ(0, pread(fd, written, sizeof written, 0));
 
     const SmolRTSP_IoVecSlice longest = {.ptr = bufs, .len = 1};
     ASSERT_EQ(0, VCALL(tcp, transmit, longest));
     ASSERT_EQ(
-        (ssize_t)(4 + sizeof data),
-        recv(fds[1], received, 4 + sizeof data, MSG_WAITALL));
-    ASSERT_MEM_EQ("$\x05\xff\xff", received, 4);
-    ASSERT_MEM_EQ(data, received + 4, sizeof data);
+        (ssize_t)(4 + sizeof data), pread(fd, written, sizeof written, 0));
+    ASSERT_MEM_EQ("$\x05\xff\xff", written, 4);
+    ASSERT_MEM_EQ(data, written + 4, sizeof data);
 
     VCALL_SUPER(tcp, SmolRTSP_Droppable, drop);
-    close(fds[0]);
-    close(fds[1]);
+    fclose(file);
     PASS();
 }
 
