@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+ - The TCP transport rejects a packet of more than 65535 bytes, RTP header included, with `EMSGSIZE` (GHSA-5fjf-842q-8246, reported by [11eggflower](https://github.com/11eggflower) and [A6y55](https://github.com/A6y55)). It used to send such a packet with its length truncated to 16 bits, and the receiver took the rest of the data for new interleaved frames. The default packet sizes of the payloaders are far below the limit.
+
 ## 0.3.1 - 2027-01-01
 
 ### Security
