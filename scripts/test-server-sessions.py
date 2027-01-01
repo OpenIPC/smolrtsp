@@ -227,7 +227,9 @@ def run_out_of_fds(server):
     and not flood its log in the meantime (GHSA-6ph5-wmhf-xfmg)."""
     limit = 32
     problems = []
-    with tempfile.TemporaryFile("w+") as log:
+    # Read the log through a handle of its own: one shared with the server would
+    # share its position, too.
+    with tempfile.NamedTemporaryFile("w") as log, open(log.name) as log_reader:
         proc = subprocess.Popen(
             [server],
             stdout=subprocess.DEVNULL,
@@ -250,8 +252,7 @@ def run_out_of_fds(server):
             time.sleep(1)
             if request(conns[0], 1, *options()) != 200:
                 problems.append("a connected client was not served")
-            log.seek(0)
-            lines = len(log.readlines())
+            lines = len(log_reader.read(1_000_000).splitlines())
             if not 1 <= lines <= 10:
                 problems.append(f"{lines} lines logged")
             for conn in conns:
@@ -275,9 +276,9 @@ def run_out_of_fds(server):
                 proc.wait()
                 problems.append("the server did not exit on SIGINT")
         if proc.returncode != 0:
-            log.seek(0)
+            log_reader.seek(0)
             problems.append(
-                f"the server exited with {proc.returncode}\n{log.read(4000)}"
+                f"the server exited with {proc.returncode}\n{log_reader.read(4000)}"
             )
     return problems
 

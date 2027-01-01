@@ -134,7 +134,7 @@ static void listener_cb(
     struct evconnlistener *listener, evutil_socket_t fd, struct sockaddr *sa,
     int socklen, void *ctx);
 static void on_accept_error_cb(struct evconnlistener *listener, void *arg);
-static void on_accept_resume_cb(evutil_socket_t fd, short events, void *arg);
+static void on_accept_retry_cb(evutil_socket_t fd, short events, void *arg);
 static void on_event_cb(struct bufferevent *bev, short events, void *ctx);
 static void on_sigint_cb(evutil_socket_t sig, short events, void *ctx);
 
@@ -254,6 +254,10 @@ static void send_vvc_packet_cb(evutil_socket_t fd, short events, void *arg);
 static bool send_vvc_nalu(VvcCtx *ctx);
 #endif
 
+// Created in advance: it is needed when resources have run out.
+static struct event *accept_retry_timer = NULL;
+static const struct timeval accept_retry_delay = {1, 0};
+
 int main(void) {
     srand(time(NULL));
 
@@ -288,6 +292,12 @@ int main(void) {
         goto out;
     }
 
+    if ((accept_retry_timer =
+             evtimer_new(base, on_accept_retry_cb, listener)) == NULL) {
+        perror("evtimer_new");
+        goto out;
+    }
+
     evconnlistener_set_error_cb(listener, on_accept_error_cb);
 
     if ((sigint_handler =
@@ -311,6 +321,9 @@ int main(void) {
 out:
     if (sigint_handler != NULL) {
         event_free(sigint_handler);
+    }
+    if (accept_retry_timer != NULL) {
+        event_free(accept_retry_timer);
     }
     if (listener != NULL) {
         evconnlistener_free(listener);
@@ -363,20 +376,20 @@ static void on_accept_error_cb(struct evconnlistener *listener, void *arg) {
 
     perror("Failed to accept a connection");
 
-    const struct timeval delay = {1, 0};
     evconnlistener_disable(listener);
-    if (event_base_once(
-            evconnlistener_get_base(listener), -1, EV_TIMEOUT,
-            on_accept_resume_cb, listener, &delay) == -1) {
+    if (event_add(accept_retry_timer, &accept_retry_delay) == -1) {
         evconnlistener_enable(listener);
     }
 }
 
-static void on_accept_resume_cb(evutil_socket_t fd, short events, void *arg) {
+static void on_accept_retry_cb(evutil_socket_t fd, short events, void *arg) {
     (void)fd;
     (void)events;
 
-    evconnlistener_enable(arg);
+    if (evconnlistener_enable(arg) == -1) {
+        fputs("Failed to resume accepting connections.\n", stderr);
+        event_add(accept_retry_timer, &accept_retry_delay);
+    }
 }
 
 static void on_event_cb(struct bufferevent *bev, short events, void *ctx) {
@@ -1080,7 +1093,8 @@ static SmolRTSP_Droppable play_jpegxs(
     return DYN(JpegXsCtx, SmolRTSP_Droppable, ctx);
 }
 
-static void send_jpegxs_packet_cb(evutil_socket_t fd, short events, void *arg) {
+static void
+send_jpegxs_packet_cb(evutil_socket_t fd, short events, void *arg) {
     (void)fd;
     (void)events;
 
@@ -1094,7 +1108,8 @@ static void send_jpegxs_packet_cb(evutil_socket_t fd, short events, void *arg) {
     if (SmolRTSP_JpegXsTransport_send_codestream(
             ctx->transport, SmolRTSP_RtpTimestamp_Raw(ctx->timestamp),
             SMOLRTSP_JPEGXS_INTERLACE_PROGRESSIVE, /*is_frame_end=*/true,
-            U8Slice99_new(___media_video_jxs, ___media_video_jxs_len)) == -1) {
+            U8Slice99_new(
+                ___media_video_jxs, ___media_video_jxs_len)) == -1) {
         perror("Failed to send RTP/JPEGXS");
     }
 }
@@ -1115,7 +1130,8 @@ impl(SmolRTSP_Droppable, Av1Ctx);
  * locating Temporal Delimiter OBUs (type 2). Each TU runs from one TD
  * (inclusive) to the next (exclusive). Returns the count of TUs found. */
 static size_t split_av1_temporal_units(
-    const uint8_t *stream, size_t stream_len, Av1TuRange *tus, size_t max_tus) {
+    const uint8_t *stream, size_t stream_len, Av1TuRange *tus,
+    size_t max_tus) {
     size_t pos = 0;
     size_t tu_start = (size_t)-1;
     size_t n = 0;
@@ -1228,7 +1244,8 @@ static void send_av1_packet_cb(evutil_socket_t fd, short events, void *arg) {
 
     if (SmolRTSP_Av1Transport_send_temporal_unit(
             ctx->transport, SmolRTSP_RtpTimestamp_Raw(ctx->timestamp),
-            U8Slice99_new(___media_video_av1 + tu->offset, tu->length),
+            U8Slice99_new(
+                ___media_video_av1 + tu->offset, tu->length),
             is_new_cvs) == -1) {
         perror("Failed to send RTP/AV1");
     }
