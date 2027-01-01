@@ -11,10 +11,12 @@ leak makes its exit code non-zero).
 
 import os
 import re
+import resource
 import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 PORT = 554
@@ -219,15 +221,81 @@ def run_case(server, requests, expected):
     return problems
 
 
+def run_out_of_fds(server):
+    """Opens more connections than the server has file descriptors for. It must
+    keep serving the clients it has, accept new ones once descriptors are free,
+    and not flood its log in the meantime (GHSA-6ph5-wmhf-xfmg)."""
+    limit = 32
+    problems = []
+    with tempfile.TemporaryFile("w+") as log:
+        proc = subprocess.Popen(
+            [server],
+            stdout=subprocess.DEVNULL,
+            stderr=log,
+            preexec_fn=lambda: resource.setrlimit(
+                resource.RLIMIT_NOFILE, (limit, limit)
+            ),
+        )
+        conns = []
+        try:
+            for attempt in range(50):
+                try:
+                    conns.append(connect())
+                    break
+                except OSError:
+                    if proc.poll() is not None or attempt == 49:
+                        raise
+                    time.sleep(0.1)
+            conns += [connect() for _ in range(2 * limit)]
+            time.sleep(1)
+            if request(conns[0], 1, *options()) != 200:
+                problems.append("a connected client was not served")
+            log.seek(0)
+            lines = len(log.readlines())
+            if not 1 <= lines <= 10:
+                problems.append(f"{lines} lines logged")
+            for conn in conns:
+                conn.close()
+            conn = connect()
+            if request(conn, 1, *options()) != 200:
+                problems.append("a new client was not served")
+            conn.close()
+            time.sleep(0.3)
+        except OSError as e:
+            problems.append(repr(e))
+        finally:
+            for conn in conns:
+                conn.close()
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGINT)
+            try:
+                proc.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                problems.append("the server did not exit on SIGINT")
+        if proc.returncode != 0:
+            log.seek(0)
+            problems.append(
+                f"the server exited with {proc.returncode}\n{log.read(4000)}"
+            )
+    return problems
+
+
 def main():
     failed = 0
-    for name, requests, expected in CASES:
-        problems = run_case(sys.argv[1], requests, expected)
+    cases = [
+        (name, lambda server, r=requests, e=expected: run_case(server, r, e))
+        for name, requests, expected in CASES
+    ]
+    cases.append(("out of file descriptors", run_out_of_fds))
+    for name, run in cases:
+        problems = run(sys.argv[1])
         print(f"{'FAIL' if problems else 'ok'}: {name}", flush=True)
         for problem in problems:
             print(f"    {problem}", flush=True)
         failed += bool(problems)
-    print(f"{len(CASES) - failed}/{len(CASES)} session cases passed.")
+    print(f"{len(cases) - failed}/{len(cases)} session cases passed.")
     return 1 if failed else 0
 
 

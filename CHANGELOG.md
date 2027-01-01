@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+ - The example server no longer exits, dropping every session, when it cannot allocate memory for a new connection; it closes that connection instead (GHSA-6ph5-wmhf-xfmg, reported by [11eggflower](https://github.com/11eggflower) and [A6y55](https://github.com/A6y55)). When `accept` fails, such as when the process is out of file descriptors, it now waits a second before trying again rather than spinning and flooding its log.
+
 ## 0.3.1 - 2027-01-01
 
 ### Security
