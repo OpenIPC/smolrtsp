@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
  - The TCP transport rejects a packet of more than 65535 bytes, RTP header included, with `EMSGSIZE` (GHSA-5fjf-842q-8246, reported by [11eggflower](https://github.com/11eggflower) and [A6y55](https://github.com/A6y55)). It used to send such a packet with its length truncated to 16 bits, and the receiver took the rest of the data for new interleaved frames. The default packet sizes of the payloaders are far below the limit.
+ - Running out of memory for a request context or a response header no longer aborts the process (GHSA-gqwx-g35j-35mf, reported by [11eggflower](https://github.com/11eggflower) and [A6y55](https://github.com/A6y55)). The client gets 500 Internal Server Error, `SmolRTSP_Context_new` can return `NULL`, and `smolrtsp_respond` returns -1 with `errno` set to `ENOMEM`.
 
 ## 0.3.1 - 2027-01-01
 

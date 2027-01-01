@@ -52,5 +52,9 @@ int main(int argc, char *argv[]) {
 
     SMOLRTSP_SUITE(security);
 
+#ifdef TEST_OUT_OF_MEMORY
+    SMOLRTSP_SUITE(out_of_memory);
+#endif
+
     GREATEST_MAIN_END();
 }

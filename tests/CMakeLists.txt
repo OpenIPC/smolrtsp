@@ -70,6 +70,14 @@ endif()
 
 target_link_options(tests PRIVATE -fsanitize=address)
 
+# `--wrap` needs a GNU-compatible linker and does not reach into shared
+# libraries.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT SMOLRTSP_SHARED)
+  target_sources(tests PRIVATE out_of_memory.c)
+  target_link_options(tests PRIVATE -Wl,--wrap=malloc)
+  target_compile_definitions(tests PRIVATE TEST_OUT_OF_MEMORY)
+endif()
+
 target_link_libraries(tests smolrtsp)
 target_include_directories(tests PRIVATE ${greatest_SOURCE_DIR})
 
