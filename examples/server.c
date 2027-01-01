@@ -133,6 +133,8 @@ declImpl(SmolRTSP_Controller, Client);
 static void listener_cb(
     struct evconnlistener *listener, evutil_socket_t fd, struct sockaddr *sa,
     int socklen, void *ctx);
+static void on_accept_error_cb(struct evconnlistener *listener, void *arg);
+static void on_accept_retry_cb(evutil_socket_t fd, short events, void *arg);
 static void on_event_cb(struct bufferevent *bev, short events, void *ctx);
 static void on_sigint_cb(evutil_socket_t sig, short events, void *ctx);
 
@@ -252,6 +254,10 @@ static void send_vvc_packet_cb(evutil_socket_t fd, short events, void *arg);
 static bool send_vvc_nalu(VvcCtx *ctx);
 #endif
 
+// Created in advance: it is needed when resources have run out.
+static struct event *accept_retry_timer = NULL;
+static const struct timeval accept_retry_delay = {1, 0};
+
 int main(void) {
     srand(time(NULL));
 
@@ -286,6 +292,14 @@ int main(void) {
         goto out;
     }
 
+    if ((accept_retry_timer =
+             evtimer_new(base, on_accept_retry_cb, listener)) == NULL) {
+        perror("evtimer_new");
+        goto out;
+    }
+
+    evconnlistener_set_error_cb(listener, on_accept_error_cb);
+
     if ((sigint_handler =
              evsignal_new(base, SIGINT, on_sigint_cb, (void *)base)) == NULL) {
         perror("evsignal_new");
@@ -308,6 +322,9 @@ out:
     if (sigint_handler != NULL) {
         event_free(sigint_handler);
     }
+    if (accept_retry_timer != NULL) {
+        event_free(accept_retry_timer);
+    }
     if (listener != NULL) {
         evconnlistener_free(listener);
     }
@@ -326,16 +343,17 @@ static void listener_cb(
 
     struct event_base *base = arg;
 
-    struct bufferevent *bev;
-    if ((bev = bufferevent_socket_new(base, fd, BEV_OPT_CLOSE_ON_FREE)) ==
-        NULL) {
-        fputs("bufferevent_socket_new failed.\n", stderr);
-        event_base_loopbreak(base);
+    Client *client = calloc(1, sizeof *client);
+    struct bufferevent *bev = NULL;
+    if (client == NULL || (bev = bufferevent_socket_new(
+                               base, fd, BEV_OPT_CLOSE_ON_FREE)) == NULL) {
+        // Refuse only this connection: the event loop serves all the others.
+        fputs("Failed to set up a connection.\n", stderr);
+        free(client);
+        evutil_closesocket(fd);
         return;
     }
 
-    Client *client = calloc(1, sizeof *client);
-    assert(client);
     client->base = base;
     client->bev = bev;
     memcpy(&client->addr, sa, socklen);
@@ -346,6 +364,32 @@ static void listener_cb(
 
     bufferevent_setcb(bev, smolrtsp_libevent_cb, NULL, on_event_cb, ctx);
     bufferevent_enable(bev, EV_READ | EV_WRITE);
+}
+
+/*
+ * `accept` fails without removing the connection from the queue if, for
+ * example, the process is out of file descriptors. The listening socket then
+ * stays readable, so without a pause the loop would spin, logging every time.
+ */
+static void on_accept_error_cb(struct evconnlistener *listener, void *arg) {
+    (void)arg;
+
+    perror("Failed to accept a connection");
+
+    evconnlistener_disable(listener);
+    if (event_add(accept_retry_timer, &accept_retry_delay) == -1) {
+        evconnlistener_enable(listener);
+    }
+}
+
+static void on_accept_retry_cb(evutil_socket_t fd, short events, void *arg) {
+    (void)fd;
+    (void)events;
+
+    if (evconnlistener_enable(arg) == -1) {
+        fputs("Failed to resume accepting connections.\n", stderr);
+        event_add(accept_retry_timer, &accept_retry_delay);
+    }
 }
 
 static void on_event_cb(struct bufferevent *bev, short events, void *ctx) {
