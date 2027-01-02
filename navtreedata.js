@@ -51,7 +51,7 @@ var NAVTREEINDEX =
 [
 "annotated.html",
 "io__vec_8h.html#a73fb0c8243a4da29c96e982a24082784",
-"structSmolRTSP__Av1TransportConfig.html#afbf479188f8bd2097e3bb6981fea1974"
+"structSmolRTSP__Av1TransportConfig.html"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

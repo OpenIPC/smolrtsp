@@ -30,7 +30,8 @@ var searchData=
   ['smolrtsp_5frtcpsdescname_27',['SmolRTSP_RtcpSdesCname',['../structSmolRTSP__RtcpSdesCname.html',1,'']]],
   ['smolrtsp_5frtcpsr_28',['SmolRTSP_RtcpSr',['../structSmolRTSP__RtcpSr.html',1,'']]],
   ['smolrtsp_5frtpheader_29',['SmolRTSP_RtpHeader',['../structSmolRTSP__RtpHeader.html',1,'']]],
-  ['smolrtsp_5frtspversion_30',['SmolRTSP_RtspVersion',['../structSmolRTSP__RtspVersion.html',1,'']]],
-  ['smolrtsp_5fsdpline_31',['SmolRTSP_SdpLine',['../structSmolRTSP__SdpLine.html',1,'']]],
-  ['smolrtsp_5ftransportconfig_32',['SmolRTSP_TransportConfig',['../structSmolRTSP__TransportConfig.html',1,'']]]
+  ['smolrtsp_5frtpsenderstats_30',['SmolRTSP_RtpSenderStats',['../structSmolRTSP__RtpSenderStats.html',1,'']]],
+  ['smolrtsp_5frtspversion_31',['SmolRTSP_RtspVersion',['../structSmolRTSP__RtspVersion.html',1,'']]],
+  ['smolrtsp_5fsdpline_32',['SmolRTSP_SdpLine',['../structSmolRTSP__SdpLine.html',1,'']]],
+  ['smolrtsp_5ftransportconfig_33',['SmolRTSP_TransportConfig',['../structSmolRTSP__TransportConfig.html',1,'']]]
 ];

@@ -30,6 +30,7 @@ var annotated_dup =
     [ "SmolRTSP_RtcpSdesCname", "structSmolRTSP__RtcpSdesCname.html", "structSmolRTSP__RtcpSdesCname" ],
     [ "SmolRTSP_RtcpSr", "structSmolRTSP__RtcpSr.html", "structSmolRTSP__RtcpSr" ],
     [ "SmolRTSP_RtpHeader", "structSmolRTSP__RtpHeader.html", "structSmolRTSP__RtpHeader" ],
+    [ "SmolRTSP_RtpSenderStats", "structSmolRTSP__RtpSenderStats.html", "structSmolRTSP__RtpSenderStats" ],
     [ "SmolRTSP_RtspVersion", "structSmolRTSP__RtspVersion.html", "structSmolRTSP__RtspVersion" ],
     [ "SmolRTSP_SdpLine", "structSmolRTSP__SdpLine.html", "structSmolRTSP__SdpLine" ],
     [ "SmolRTSP_TransportConfig", "structSmolRTSP__TransportConfig.html", "structSmolRTSP__TransportConfig" ]

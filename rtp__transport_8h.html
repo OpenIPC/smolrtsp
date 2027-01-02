@@ -173,6 +173,11 @@ This graph shows which files directly or indirectly include this file:</div>
 </div>
 <p><a href="rtp__transport_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Data Structures</h2></td></tr>
+<tr class="memitem:SmolRTSP_5FRtpSenderStats" id="r_SmolRTSP_5FRtpSenderStats"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structSmolRTSP__RtpSenderStats.html">SmolRTSP_RtpSenderStats</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">RTP sender statistics in host byte order.  <a href="structSmolRTSP__RtpSenderStats.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
 <tr class="memitem:a8c72a0e77af47185c469b8ddeec20f3d" id="r_a8c72a0e77af47185c469b8ddeec20f3d"><td class="memItemLeft" align="right" valign="top"><a id="a8c72a0e77af47185c469b8ddeec20f3d" name="a8c72a0e77af47185c469b8ddeec20f3d"></a>
@@ -199,6 +204,8 @@ bool&#160;</td><td class="memItemRight" valign="bottom"><b>SmolRTSP_RtpTransport
 <tr class="memdesc:affaad2ec0d67bbc05a7dfec2bb22fec3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Maps a system-clock instant to the RTP timestamp a transport of <code class="param">clock_rate</code> would put on a packet stamped with it, offset by <code class="param">ts_base_us</code>.  <br /></td></tr>
 <tr class="memitem:adb155c0b6bc8c2c2f01761ea32ea4109" id="r_adb155c0b6bc8c2c2f01761ea32ea4109"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adb155c0b6bc8c2c2f01761ea32ea4109">SmolRTSP_RtpTransport_ts_from_sys_clock_us</a> (const <a class="el" href="#a8c72a0e77af47185c469b8ddeec20f3d">SmolRTSP_RtpTransport</a> *self, uint64_t time_us) SMOLRTSP_PRIV_MUST_USE</td></tr>
 <tr class="memdesc:adb155c0b6bc8c2c2f01761ea32ea4109"><td class="mdescLeft">&#160;</td><td class="mdescRight">As <a class="el" href="#affaad2ec0d67bbc05a7dfec2bb22fec3" title="Maps a system-clock instant to the RTP timestamp a transport of clock_rate would put on a packet stam...">smolrtsp_rtp_ts_from_sys_clock_us</a>, with <code class="param">self's</code> own clock rate and timestamp base.  <br /></td></tr>
+<tr class="memitem:af72d69e808bd0f6578d5b72303f64785" id="r_af72d69e808bd0f6578d5b72303f64785"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structSmolRTSP__RtpSenderStats.html">SmolRTSP_RtpSenderStats</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af72d69e808bd0f6578d5b72303f64785">SmolRTSP_RtpTransport_sender_stats</a> (const <a class="el" href="#a8c72a0e77af47185c469b8ddeec20f3d">SmolRTSP_RtpTransport</a> *self) SMOLRTSP_PRIV_MUST_USE</td></tr>
+<tr class="memdesc:af72d69e808bd0f6578d5b72303f64785"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the sender statistics of <code class="param">self</code>.  <br /></td></tr>
 <tr class="memitem:ae0bfba008fba50681d401374443ecb7c" id="r_ae0bfba008fba50681d401374443ecb7c"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae0bfba008fba50681d401374443ecb7c">SmolRTSP_RtpTransport_ssrc</a> (<a class="el" href="#a8c72a0e77af47185c469b8ddeec20f3d">SmolRTSP_RtpTransport</a> *self) SMOLRTSP_PRIV_MUST_USE</td></tr>
 <tr class="memdesc:ae0bfba008fba50681d401374443ecb7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns the Synchronization Source (SSRC) identifier used by <code class="param">self</code> on every RTP packet it sends.  <br /></td></tr>
 <tr class="memitem:ae2921602dc9e16eadc20ecc3c449ab87" id="r_ae2921602dc9e16eadc20ecc3c449ab87"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae2921602dc9e16eadc20ecc3c449ab87">SmolRTSP_RtpTransport_pkt_count</a> (<a class="el" href="#a8c72a0e77af47185c469b8ddeec20f3d">SmolRTSP_RtpTransport</a> *self) SMOLRTSP_PRIV_MUST_USE</td></tr>
@@ -315,7 +322,7 @@ bool&#160;</td><td class="memItemRight" valign="bottom"><b>SmolRTSP_RtpTransport
 </div><div class="memdoc">
 
 <p>Returns the RTP timestamp (already in the wire/clock-rate domain) that was placed in the most recently transmitted RTP packet's header. </p>
-<p>Zero if no packet has been transmitted yet.</p>
+<p>Zero if no packet has been transmitted yet. Use <a class="el" href="#af72d69e808bd0f6578d5b72303f64785" title="Returns the sender statistics of self.">SmolRTSP_RtpTransport_sender_stats</a> to distinguish a sent timestamp of zero.</p>
 <p>Maps to the "RTP timestamp" field of an RTCP Sender Report (RFC 3550 §6.4.1) — the SR must carry an RTP timestamp in the same domain as the data packets so a receiver can correlate the SR's NTP/RTP pair against frames. Using a separately-computed <span class="tt">rtp_ts</span> (e.g. "ticks since SETUP") yields wall-clock estimates that drift by the gap between the two clock origins.</p>
 <dl class="section pre"><dt>Precondition</dt><dd><span class="tt">self != NULL</span> </dd></dl>
 
@@ -536,6 +543,29 @@ The <span class="tt">rand</span> PRNG must be set up via <span class="tt">srand<
 </dl>
 <dl class="section pre"><dt>Precondition</dt><dd><span class="tt">self != NULL</span></dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>-1 if an I/O error occurred and sets <span class="tt">errno</span> appropriately, 0 on success. </dd></dl>
+
+</div>
+</div>
+<a id="af72d69e808bd0f6578d5b72303f64785" name="af72d69e808bd0f6578d5b72303f64785"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af72d69e808bd0f6578d5b72303f64785">&#9670;&#160;</a></span>SmolRTSP_RtpTransport_sender_stats()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structSmolRTSP__RtpSenderStats.html">SmolRTSP_RtpSenderStats</a> SmolRTSP_RtpTransport_sender_stats </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="#a8c72a0e77af47185c469b8ddeec20f3d">SmolRTSP_RtpTransport</a> *</td>          <td class="paramname"><span class="paramname"><em>self</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Returns the sender statistics of <code class="param">self</code>. </p>
+<p>Failed sends leave them unchanged.</p>
+<p>Check <span class="tt">has_sent</span> before using <span class="tt">last_rtp_ts</span>. The timestamp starts at zero, which is also a valid RTP timestamp, and the packet count can wrap to zero. For an RTCP Sender Report, map the report instant to the RTP clock with <a class="el" href="#adb155c0b6bc8c2c2f01761ea32ea4109" title="As smolrtsp_rtp_ts_from_sys_clock_us, with self&#39;s own clock rate and timestamp base.">SmolRTSP_RtpTransport_ts_from_sys_clock_us</a> when using system-clock input.</p>
+<p>Callers must synchronize this read with sends on the same transport.</p>
+<dl class="section pre"><dt>Precondition</dt><dd><span class="tt">self != NULL</span> </dd></dl>
 
 </div>
 </div>
