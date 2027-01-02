@@ -24,6 +24,11 @@
     /*                                                                         \
      * Writes @p data into itself.                                             \
      *                                                                         \
+     * If this writes only a part of an RTSP message, the library calls it     \
+     * again with the rest. Writing nothing of a non-empty @p data counts as   \
+     * an error. The TCP transport, in contrast, passes a whole interleaved    \
+     * frame and does not try again: writing only a part of it is an error.    \
+     *                                                                         \
      * @param[in] data The slice of character data to write.                   \
      *                                                                         \
      * @return The number of bytes written or a negative value on error.       \
