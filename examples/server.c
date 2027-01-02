@@ -111,6 +111,10 @@
 
 #define MAX_STREAMS 5
 
+// How long a client may accept no data before it is disconnected, once its media
+// has ended.
+#define FLUSH_TIMEOUT_SEC 10
+
 typedef struct {
     uint64_t session_id;
     // Non-NULL iff the stream has been SETUP. Owned by `ctx` once it is PLAYed.
@@ -136,12 +140,16 @@ static void listener_cb(
 static void on_accept_error_cb(struct evconnlistener *listener, void *arg);
 static void on_accept_retry_cb(evutil_socket_t fd, short events, void *arg);
 static void on_event_cb(struct bufferevent *bev, short events, void *ctx);
+static void close_when_flushed(struct bufferevent *bev);
+static void on_flushed_cb(struct bufferevent *bev, void *ctx);
 static void on_sigint_cb(evutil_socket_t sig, short events, void *ctx);
 
 static bool Stream_matches(const Stream *self, uint64_t session_id);
 static bool Stream_is_playing(const Stream *self);
 static void Client_reset_stream(Client *self, Stream *stream);
 
+static int
+parse_session_id(const SmolRTSP_HeaderMap *headers, uint64_t *session_id);
 static int setup_transport(
     Client *self, SmolRTSP_Context *ctx, const SmolRTSP_Request *req,
     SmolRTSP_Transport *t);
@@ -395,10 +403,52 @@ static void on_accept_retry_cb(evutil_socket_t fd, short events, void *arg) {
 static void on_event_cb(struct bufferevent *bev, short events, void *ctx) {
     if (events & BEV_EVENT_EOF) {
         puts("Connection closed.");
+    } else if (events & BEV_EVENT_TIMEOUT) {
+        puts("The client stopped reading; closing the connection.");
     } else if (events & BEV_EVENT_ERROR) {
         perror("Got an error on the connection");
     }
 
+    bufferevent_free(bev);
+    smolrtsp_libevent_ctx_free(ctx);
+}
+
+// Closes the connection after the media has ended. `bufferevent_free` discards
+// the output that is still buffered, which at this point includes at least the
+// last packet over TCP, so wait until it has been sent.
+//
+// This may free the connection and everything that belongs to it, including the
+// stream that calls it.
+static void close_when_flushed(struct bufferevent *bev) {
+    void *ctx;
+    bufferevent_getcb(bev, NULL, NULL, NULL, &ctx);
+
+    if (evbuffer_get_length(bufferevent_get_output(bev)) == 0) {
+        on_flushed_cb(bev, ctx);
+        return;
+    }
+
+    // Keep reading meanwhile: closing a socket that has unread data resets the
+    // connection, and the client could lose the end of the media after all.
+    bufferevent_setcb(
+        bev, smolrtsp_libevent_cb, on_flushed_cb, on_event_cb, ctx);
+    // Do not wait forever for a client that has stopped reading.
+    const struct timeval timeout = {.tv_sec = FLUSH_TIMEOUT_SEC, .tv_usec = 0};
+    bufferevent_set_timeouts(bev, NULL, &timeout);
+}
+
+// The write callback, set only by `close_when_flushed`.
+static void on_flushed_cb(struct bufferevent *bev, void *ctx) {
+    const Client *client = smolrtsp_libevent_ctx_controller(ctx).self;
+
+    if (client->streams_playing > 0) {
+        // The client has started another stream in the meantime.
+        bufferevent_setcb(bev, smolrtsp_libevent_cb, NULL, on_event_cb, ctx);
+        bufferevent_set_timeouts(bev, NULL, NULL);
+        return;
+    }
+
+    puts("The media has ended; closing the connection.");
     bufferevent_free(bev);
     smolrtsp_libevent_ctx_free(ctx);
 }
@@ -554,9 +604,7 @@ Client_setup(VSelf, SmolRTSP_Context *ctx, const SmolRTSP_Request *req) {
         &req->header_map, SMOLRTSP_HEADER_SESSION);
     uint64_t session_id;
     if (aggregate_control_requested) {
-        if (smolrtsp_scanf_header(
-                &req->header_map, SMOLRTSP_HEADER_SESSION, "%" SCNu64,
-                &session_id) != 1) {
+        if (parse_session_id(&req->header_map, &session_id) == -1) {
             smolrtsp_respond(
                 ctx, SMOLRTSP_STATUS_BAD_REQUEST, "Malformed `Session'");
             return;
@@ -614,9 +662,7 @@ Client_play(VSelf, SmolRTSP_Context *ctx, const SmolRTSP_Request *req) {
     VSELF(Client);
 
     uint64_t session_id;
-    if (smolrtsp_scanf_header(
-            &req->header_map, SMOLRTSP_HEADER_SESSION, "%" SCNu64,
-            &session_id) != 1) {
+    if (parse_session_id(&req->header_map, &session_id) == -1) {
         smolrtsp_respond(
             ctx, SMOLRTSP_STATUS_BAD_REQUEST, "Malformed `Session'");
         return;
@@ -695,9 +741,7 @@ Client_teardown(VSelf, SmolRTSP_Context *ctx, const SmolRTSP_Request *req) {
     VSELF(Client);
 
     uint64_t session_id;
-    if (smolrtsp_scanf_header(
-            &req->header_map, SMOLRTSP_HEADER_SESSION, "%" SCNu64,
-            &session_id) != 1) {
+    if (parse_session_id(&req->header_map, &session_id) == -1) {
         smolrtsp_respond(
             ctx, SMOLRTSP_STATUS_BAD_REQUEST, "Malformed `Session'");
         return;
@@ -785,6 +829,43 @@ static void Client_reset_stream(Client *self, Stream *stream) {
     }
 
     *stream = (Stream){0};
+}
+
+// Parses the `Session` header, which must be a number this server could have
+// issued. Parameters are ignored: some clients send back the whole value of our
+// header, and other servers append `;timeout=60` to it.
+static int
+parse_session_id(const SmolRTSP_HeaderMap *headers, uint64_t *session_id) {
+    CharSlice99 val;
+    if (!SmolRTSP_HeaderMap_find(headers, SMOLRTSP_HEADER_SESSION, &val)) {
+        return -1;
+    }
+
+    size_t len = 0;
+    while (len < val.len && val.ptr[len] != ';') {
+        len++;
+    }
+    while (len > 0 && val.ptr[len - 1] == ' ') {
+        len--;
+    }
+    if (0 == len) {
+        return -1;
+    }
+
+    uint64_t id = 0;
+    for (size_t i = 0; i < len; i++) {
+        if (val.ptr[i] < '0' || val.ptr[i] > '9') {
+            return -1;
+        }
+        const uint64_t digit = (uint64_t)(val.ptr[i] - '0');
+        if (id > (UINT64_MAX - digit) / 10) {
+            return -1;
+        }
+        id = id * 10 + digit;
+    }
+
+    *session_id = id;
+    return 0;
 }
 
 static int setup_transport(
@@ -918,7 +999,7 @@ static void send_audio_packet_cb(evutil_socket_t fd, short events, void *arg) {
         event_del(ctx->ev);
         (*ctx->streams_playing)--;
         if (0 == *ctx->streams_playing) {
-            bufferevent_trigger_event(ctx->bev, BEV_EVENT_EOF, 0);
+            close_when_flushed(ctx->bev);
         }
         return;
     }
@@ -1006,7 +1087,7 @@ again:
         event_del(ctx->ev);
         (*ctx->streams_playing)--;
         if (0 == *ctx->streams_playing) {
-            bufferevent_trigger_event(ctx->bev, BEV_EVENT_EOF, 0);
+            close_when_flushed(ctx->bev);
         }
         return;
     }

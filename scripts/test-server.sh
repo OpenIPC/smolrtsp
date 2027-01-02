@@ -11,6 +11,8 @@ python3 ../../scripts/test-server-sessions.py ./server
 
 ./server &
 server_pid=$!
+# Also when a check below fails: otherwise the server would keep the port.
+trap 'kill $server_pid' EXIT
 
 sleep 2s
 
@@ -20,7 +22,9 @@ bash scripts/test-server-ffmpeg.sh tcp &
 tcp_pid=$!
 bash scripts/test-server-ffmpeg.sh udp &
 udp_pid=$!
+bash scripts/test-server-ffmpeg-video.sh &
+video_pid=$!
 
 wait $tcp_pid
 wait $udp_pid
-kill $server_pid
+wait $video_pid

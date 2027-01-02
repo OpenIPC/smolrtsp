@@ -94,6 +94,18 @@ CASES = [
         [setup(session="x", transport=UDP)] * 20,
         [400] * 20,
     ),
+    (
+        "malformed session IDs",
+        [setup()]
+        + [play(s) for s in ("12345abc", "-1", "+12345", "0x1", "", ";timeout=60")]
+        + [play(1 << 64), teardown("12345abc"), play((1 << 64) - 1)],
+        [200] + [400] * 8 + [454],
+    ),
+    (
+        "session ID with a parameter",
+        [setup(session="12345;timeout=60"), play("12345 ; timeout=60"), teardown()],
+        [200] * 3,
+    ),
 ]
 
 
