@@ -2,6 +2,7 @@
 
 #include "../macros.h"
 #include "../writer_priv.h"
+#include "header_map_priv.h"
 #include "parsing.h"
 #include <smolrtsp/util.h>
 
@@ -52,6 +53,37 @@ bool SmolRTSP_HeaderMap_find(
     }
 
     return false;
+}
+
+bool smolrtsp_header_map_content_length(
+    const SmolRTSP_HeaderMap *restrict self, size_t *restrict result,
+    CharSlice99 *restrict invalid) {
+    assert(self);
+    assert(result);
+    assert(invalid);
+
+    bool found = false;
+    *result = 0;
+
+    for (size_t i = 0; i < self->len; i++) {
+        const SmolRTSP_Header h = self->headers[i];
+        if (!header_name_eq(h.key, SMOLRTSP_HEADER_CONTENT_LENGTH)) {
+            continue;
+        }
+
+        uintmax_t value;
+        if (!smolrtsp_parse_uint(
+                h.value, smolrtsp_max_content_length(), &value) ||
+            (found && value != *result)) {
+            *invalid = h.value;
+            return false;
+        }
+
+        *result = (size_t)value;
+        found = true;
+    }
+
+    return true;
 }
 
 bool SmolRTSP_HeaderMap_contains_key(

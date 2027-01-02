@@ -58,7 +58,8 @@ static int LimitedWriter_vwritef(VSelf, const char *restrict fmt, va_list ap) {
 
     char buffer[128];
     const int n = vsnprintf(buffer, sizeof buffer, fmt, ap);
-    if ((size_t)n > self->capacity - self->len) {
+    if (n < 0 || (size_t)n >= sizeof buffer ||
+        (size_t)n > self->capacity - self->len) {
         return -1;
     }
 
@@ -243,6 +244,22 @@ TEST string_writer(void) {
     PASS();
 }
 
+// What follows a null character is lost, so it must not count as written.
+TEST string_writer_stops_at_null(void) {
+    char buffer[32] = {0};
+    SmolRTSP_Writer w = smolrtsp_string_writer(buffer);
+
+    ASSERT_EQ(1, VCALL(w, write, CharSlice99_new("a\0b", 3)));
+    ASSERT_STR_EQ("a", buffer);
+
+    errno = 0;
+    const ssize_t ret = SMOLRTSP_WRITE_SLICES(w, {CharSlice99_new("c\0d", 3)});
+    ASSERT_EQ(-1, ret);
+    ASSERT_EQ(EIO, errno);
+
+    PASS();
+}
+
 TEST write_slices(void) {
     char buffer[128] = {0};
     SmolRTSP_Writer w = smolrtsp_string_writer(buffer);
@@ -281,6 +298,7 @@ SUITE(writer) {
     RUN_TEST(fd_writer);
     RUN_TEST(file_writer);
     RUN_TEST(string_writer);
+    RUN_TEST(string_writer_stops_at_null);
 
     RUN_TEST(write_slices);
     RUN_TEST(write_slices_macro);
