@@ -9,8 +9,13 @@ static ssize_t StringWriter_write(VSelf, CharSlice99 data) {
     VSELF(StringWriter);
     assert(self);
 
-    strncat(self, data.ptr, data.len);
-    return data.len;
+    // A C string cannot hold a null character. Report only what comes before
+    // it, so that the caller does not take the rest for written.
+    const char *const nul = memchr(data.ptr, '\0', data.len);
+    const size_t len = nul ? (size_t)(nul - data.ptr) : data.len;
+
+    strncat(self, data.ptr, len);
+    return (ssize_t)len;
 }
 
 static void StringWriter_lock(VSelf) {

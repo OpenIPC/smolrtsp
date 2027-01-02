@@ -1,6 +1,8 @@
 #include <smolrtsp/types/request.h>
 
 #include "../macros.h"
+#include "../writer_priv.h"
+#include "header_map_priv.h"
 #include "parsing.h"
 #include <smolrtsp/util.h>
 
@@ -48,7 +50,7 @@ ssize_t SmolRTSP_Request_serialize(
 
     CHK_WRITE_ERR(result, SmolRTSP_HeaderMap_serialize(&self->header_map, w));
     if (!CharSlice99_is_empty(self->body)) {
-        CHK_WRITE_ERR(result, VCALL(w, write, self->body));
+        CHK_WRITE_ERR(result, smolrtsp_write_all(w, self->body));
     }
 
     return result;
@@ -86,23 +88,15 @@ SmolRTSP_Request_parse(SmolRTSP_Request *restrict self, CharSlice99 input) {
     MATCH(SmolRTSP_RequestLine_parse(&self->start_line, input));
     MATCH(SmolRTSP_HeaderMap_parse(&self->header_map, input));
 
-    CharSlice99 content_length;
-    size_t content_length_int = 0;
-    const bool content_length_found = SmolRTSP_HeaderMap_find(
-        &self->header_map, SMOLRTSP_HEADER_CONTENT_LENGTH, &content_length);
-
-    if (content_length_found) {
-        uintmax_t content_length_num;
-        if (!smolrtsp_parse_uint(
-                content_length, smolrtsp_max_content_length(),
-                &content_length_num)) {
-            return SmolRTSP_ParseResult_Failure(
-                SmolRTSP_ParseError_ContentLength(content_length));
-        }
-        content_length_int = (size_t)content_length_num;
+    size_t content_length = 0;
+    CharSlice99 invalid = CharSlice99_empty();
+    if (!smolrtsp_header_map_content_length(
+            &self->header_map, &content_length, &invalid)) {
+        return SmolRTSP_ParseResult_Failure(
+            SmolRTSP_ParseError_ContentLength(invalid));
     }
 
-    MATCH(SmolRTSP_MessageBody_parse(&self->body, input, content_length_int));
+    MATCH(SmolRTSP_MessageBody_parse(&self->body, input, content_length));
 
     CharSlice99 cseq_value;
     const bool cseq_found = SmolRTSP_HeaderMap_find(

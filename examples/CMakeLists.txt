@@ -12,7 +12,7 @@ include(FetchContent)
 FetchContent_Declare(
     smolrtsp-libevent
     GIT_REPOSITORY https://github.com/OpenIPC/smolrtsp-libevent.git
-    GIT_TAG 4540e1d48425ca43957c0c39cd83644ac934058b
+    GIT_TAG 550faa4fe91eba0664bd446476933369261dea56
 )
 
 FetchContent_MakeAvailable(smolrtsp-libevent)

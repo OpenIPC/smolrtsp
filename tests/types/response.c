@@ -169,8 +169,42 @@ TEST serialize_response_under_lock(void) {
     PASS();
 }
 
+// A header supplied in another case must not be added a second time.
+TEST serialize_does_not_duplicate_headers(void) {
+    char buffer[500] = {0};
+
+    const SmolRTSP_Response response = {
+        .start_line =
+            {
+                .version = {1, 0},
+                .code = SMOLRTSP_STATUS_OK,
+                .reason = CharSlice99_from_str("OK"),
+            },
+        .header_map = SmolRTSP_HeaderMap_from_array({
+            {CharSlice99_from_str("cseq"), CharSlice99_from_str("456")},
+            {CharSlice99_from_str("content-length"), CharSlice99_from_str("3")},
+        }),
+        .body = CharSlice99_from_str("abc"),
+        .cseq = 456,
+    };
+
+    const char *expected =
+        "RTSP/1.0 200 OK\r\n"
+        "cseq: 456\r\n"
+        "content-length: 3\r\n"
+        "\r\nabc";
+
+    const ssize_t ret =
+        SmolRTSP_Response_serialize(&response, smolrtsp_string_writer(buffer));
+    ASSERT_EQ((ssize_t)strlen(expected), ret);
+    ASSERT_STR_EQ(expected, buffer);
+
+    PASS();
+}
+
 SUITE(types_response) {
     RUN_TEST(parse_response);
     RUN_TEST(serialize_response);
+    RUN_TEST(serialize_does_not_duplicate_headers);
     RUN_TEST(serialize_response_under_lock);
 }

@@ -1,6 +1,7 @@
 #include <smolrtsp/types/sdp.h>
 
 #include "../macros.h"
+#include "../writer_priv.h"
 #include "parsing.h"
 #include <smolrtsp/util.h>
 
@@ -29,14 +30,15 @@ ssize_t smolrtsp_sdp_printf(
 
     ssize_t result = 0;
 
+    CHK_WRITE_ERR(result, VCALL(w, writef, "%c=", ty));
+
     va_list ap;
     va_start(ap, fmt);
-
-    CHK_WRITE_ERR(result, VCALL(w, writef, "%c=", ty));
-    CHK_WRITE_ERR(result, VCALL(w, vwritef, fmt, ap));
-    CHK_WRITE_ERR(result, VCALL(w, write, SMOLRTSP_CRLF));
-
+    const int value_ret = VCALL(w, vwritef, fmt, ap);
     va_end(ap);
+
+    CHK_WRITE_ERR(result, value_ret);
+    CHK_WRITE_ERR(result, smolrtsp_write_all(w, SMOLRTSP_CRLF));
 
     return result;
 }

@@ -1,6 +1,7 @@
 #include <smolrtsp/types/request_line.h>
 
 #include "../macros.h"
+#include "../writer_priv.h"
 #include "parsing.h"
 #include <smolrtsp/util.h>
 
@@ -14,12 +15,12 @@ ssize_t SmolRTSP_RequestLine_serialize(
 
     ssize_t result = 0;
 
-    CHK_WRITE_ERR(result, VCALL(w, write, self->method));
-    CHK_WRITE_ERR(result, VCALL(w, write, CharSlice99_from_str(" ")));
-    CHK_WRITE_ERR(result, VCALL(w, write, self->uri));
-    CHK_WRITE_ERR(result, VCALL(w, write, CharSlice99_from_str(" ")));
+    CHK_WRITE_ERR(result, smolrtsp_write_all(w, self->method));
+    CHK_WRITE_ERR(result, smolrtsp_write_all(w, CharSlice99_from_str(" ")));
+    CHK_WRITE_ERR(result, smolrtsp_write_all(w, self->uri));
+    CHK_WRITE_ERR(result, smolrtsp_write_all(w, CharSlice99_from_str(" ")));
     CHK_WRITE_ERR(result, SmolRTSP_RtspVersion_serialize(&self->version, w));
-    CHK_WRITE_ERR(result, VCALL(w, write, SMOLRTSP_CRLF));
+    CHK_WRITE_ERR(result, smolrtsp_write_all(w, SMOLRTSP_CRLF));
 
     return result;
 }

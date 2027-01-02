@@ -53,6 +53,11 @@ def frame(payload_len, sent=None):
 SILENCE = "silence"
 
 
+def pipeline(*requests):
+    """A case step that sends several requests at once, before any reply."""
+    return list(requests)
+
+
 # (name, requests, expected status codes)
 CASES = [
     ("regular session", [setup(), setup("/video"), play(), teardown()], [200] * 4),
@@ -77,6 +82,12 @@ CASES = [
     ("1-byte interleaved frame, then OPTIONS", [frame(1), options()], [200]),
     ("32-byte interleaved frame, then OPTIONS", [frame(32), options()], [200]),
     ("incomplete interleaved frame", [frame(32, sent=12), SILENCE], ["silent"]),
+    ("pipelined requests", [pipeline(*[options()] * 50), options()], [200] * 51),
+    (
+        "pipelined session",
+        [pipeline(setup(), play(), options(), teardown(), play())],
+        [200] * 4 + [454],
+    ),
     ("SETUP repeated over UDP", [setup(transport=UDP)] * 20, [200] * 20),
     (
         "SETUP over UDP with a malformed session",
@@ -91,28 +102,39 @@ def connect():
     return conn
 
 
-def request(conn, cseq, method, path, session, transport):
-    conn.sendall(
-        (
-            f"{method} rtsp://127.0.0.1{path} RTSP/1.0\r\n"
-            f"CSeq: {cseq}\r\n{transport}Session: {session}\r\n\r\n"
-        ).encode()
-    )
+def encode(cseq, method, path, session, transport):
+    return (
+        f"{method} rtsp://127.0.0.1{path} RTSP/1.0\r\n"
+        f"CSeq: {cseq}\r\n{transport}Session: {session}\r\n\r\n"
+    ).encode()
+
+
+def request(conn, cseq, *req):
+    return send_requests(conn, cseq, [req])[0]
+
+
+def send_requests(conn, first_cseq, requests):
+    """Sends `requests` at once and returns the status code of each reply, or
+    None for those that did not arrive."""
+    cseqs = range(first_cseq, first_cseq + len(requests))
+    conn.sendall(b"".join(encode(c, *r) for c, r in zip(cseqs, requests)))
+    codes = {}
     # The response may be surrounded by interleaved RTP.
     pattern = re.compile(
-        rb"RTSP/1\.0 (\d+) [^\r\n]*\r\n(?:[^\r\n]+\r\n)*?CSeq: %d\r\n" % cseq
+        rb"RTSP/1\.0 (\d+) [^\r\n]*\r\n(?:[^\r\n]+\r\n)*?CSeq: (\d+)\r\n"
     )
     data = b""
     deadline = time.monotonic() + 3
-    while time.monotonic() < deadline:
-        chunk = conn.recv(65536)
+    while time.monotonic() < deadline and len(codes) < len(requests):
+        try:
+            chunk = conn.recv(65536)
+        except socket.timeout:
+            break
         if not chunk:
-            return None
+            break
         data += chunk
-        found = pattern.search(data)
-        if found:
-            return int(found[1])
-    return None
+        codes = {int(m[2]): int(m[1]) for m in pattern.finditer(data)}
+    return [codes.get(cseq) for cseq in cseqs]
 
 
 def wait_read(conn):
@@ -153,7 +175,8 @@ def converse(requests):
     codes = []
     conn = connect()
     try:
-        for cseq, req in enumerate(requests, 1):
+        cseq = 1
+        for req in requests:
             if isinstance(req, bytes):
                 conn.sendall(req)
                 wait_read(conn)
@@ -161,8 +184,10 @@ def converse(requests):
             if req == SILENCE:
                 codes.append(silence(conn))
                 continue
-            codes.append(request(conn, cseq, *req))
-            if codes[-1] is None:
+            batch = req if isinstance(req, list) else [req]
+            codes += send_requests(conn, cseq, batch)
+            cseq += len(batch)
+            if None in codes:
                 break
         time.sleep(0.2)  # Let the media timers fire.
     except OSError as e:
