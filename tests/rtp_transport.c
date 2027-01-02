@@ -4,6 +4,7 @@
 #include <greatest.h>
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -33,6 +34,79 @@ TEST accessors_initial_state(void) {
 
     VTABLE(SmolRTSP_RtpTransport, SmolRTSP_Droppable).drop(rtp);
     close(fds[1]);
+    PASS();
+}
+
+TEST sender_stats_distinguish_zero_timestamp(void) {
+    int fds[2];
+    ASSERT_EQ(0, socketpair(AF_UNIX, SOCK_SEQPACKET, 0, fds));
+    SmolRTSP_RtpTransport *rtp = SmolRTSP_RtpTransport_new_with_ssrc(
+        smolrtsp_transport_udp(fds[0]), 96, 90000, 0x12345678);
+
+    SmolRTSP_RtpSenderStats stats = SmolRTSP_RtpTransport_sender_stats(rtp);
+    ASSERT_EQ(0x12345678u, stats.ssrc);
+    ASSERT_EQ(0u, stats.pkt_count);
+    ASSERT_EQ(0u, stats.octet_count);
+    ASSERT_EQ(0u, stats.last_rtp_ts);
+    ASSERT_FALSE(stats.has_sent);
+
+    uint8_t header[] = {1, 2}, body[] = {3, 4, 5};
+    ASSERT_EQ(
+        0, SmolRTSP_RtpTransport_send_packet(
+               rtp, SmolRTSP_RtpTimestamp_Raw(0), true,
+               U8Slice99_new(header, sizeof header),
+               U8Slice99_new(body, sizeof body)));
+
+    stats = SmolRTSP_RtpTransport_sender_stats(rtp);
+    ASSERT(stats.has_sent);
+    ASSERT_EQ(0u, stats.last_rtp_ts);
+    ASSERT_EQ(1u, stats.pkt_count);
+    ASSERT_EQ(5u, stats.octet_count);
+    ASSERT_EQ(0x12345678u, stats.ssrc);
+
+    VTABLE(SmolRTSP_RtpTransport, SmolRTSP_Droppable).drop(rtp);
+    close(fds[1]);
+    PASS();
+}
+
+TEST sender_stats_ignore_failed_sends(void) {
+    FILE *file = tmpfile();
+    ASSERT(file);
+    int fd = fileno(file);
+    SmolRTSP_RtpTransport *rtp = SmolRTSP_RtpTransport_new_with_ssrc_ts_base(
+        smolrtsp_transport_tcp(smolrtsp_fd_writer(&fd), 0, 0), 96, 90000,
+        /*ssrc=*/1, /*ts_base_us=*/500000);
+
+    /* With the RTP header this exceeds the interleaved frame limit. */
+    static uint8_t data[UINT16_MAX];
+    const U8Slice99 large = U8Slice99_new(data, sizeof data);
+    ASSERT_EQ(
+        -1, SmolRTSP_RtpTransport_send_packet(
+                rtp, SmolRTSP_RtpTimestamp_Raw(42), true, U8Slice99_empty(),
+                large));
+    SmolRTSP_RtpSenderStats stats = SmolRTSP_RtpTransport_sender_stats(rtp);
+    ASSERT_FALSE(stats.has_sent);
+    ASSERT_EQ(0u, stats.last_rtp_ts);
+    ASSERT_EQ(0u, stats.pkt_count);
+    ASSERT_EQ(0u, stats.octet_count);
+
+    ASSERT_EQ(
+        0, SmolRTSP_RtpTransport_send_packet(
+               rtp, SmolRTSP_RtpTimestamp_SysClockUs(1000000), true,
+               U8Slice99_new(data, 1), U8Slice99_new(data, 9)));
+    ASSERT_EQ(
+        -1, SmolRTSP_RtpTransport_send_packet(
+                rtp, SmolRTSP_RtpTimestamp_Raw(43), true, U8Slice99_empty(),
+                large));
+    stats = SmolRTSP_RtpTransport_sender_stats(rtp);
+    ASSERT(stats.has_sent);
+    ASSERT_EQ(135000u, stats.last_rtp_ts);
+    ASSERT_EQ(1u, stats.pkt_count);
+    ASSERT_EQ(10u, stats.octet_count);
+    ASSERT_EQ(1u, stats.ssrc);
+
+    VTABLE(SmolRTSP_RtpTransport, SmolRTSP_Droppable).drop(rtp);
+    fclose(file);
     PASS();
 }
 
@@ -77,6 +151,14 @@ TEST counters_advance_per_packet(void) {
 
     /* SSRC never changes for the lifetime of the transport. */
     ASSERT_EQ_FMT(ssrc_before, SmolRTSP_RtpTransport_ssrc(rtp), "%u");
+
+    const SmolRTSP_RtpSenderStats stats =
+        SmolRTSP_RtpTransport_sender_stats(rtp);
+    ASSERT_EQ(SmolRTSP_RtpTransport_ssrc(rtp), stats.ssrc);
+    ASSERT_EQ(SmolRTSP_RtpTransport_pkt_count(rtp), stats.pkt_count);
+    ASSERT_EQ(SmolRTSP_RtpTransport_octet_count(rtp), stats.octet_count);
+    ASSERT_EQ(SmolRTSP_RtpTransport_last_rtp_ts(rtp), stats.last_rtp_ts);
+    ASSERT_EQ(2345u, stats.last_rtp_ts);
 
     (void)read(fds[1], drain, sizeof(drain));
 
@@ -277,6 +359,8 @@ TEST ts_base_leaves_raw_timestamps_alone(void) {
 
 SUITE(rtp_transport) {
     RUN_TEST(accessors_initial_state);
+    RUN_TEST(sender_stats_distinguish_zero_timestamp);
+    RUN_TEST(sender_stats_ignore_failed_sends);
     RUN_TEST(counters_advance_per_packet);
     RUN_TEST(new_with_ssrc_uses_caller_value);
     RUN_TEST(sysclock_scales_exactly);

@@ -171,6 +171,32 @@ uint32_t SmolRTSP_RtpTransport_ts_from_sys_clock_us(
     const SmolRTSP_RtpTransport *self, uint64_t time_us) SMOLRTSP_PRIV_MUST_USE;
 
 /**
+ * RTP sender statistics in host byte order. Both counters wrap at 2^32.
+ */
+typedef struct {
+    uint32_t ssrc;        /**< The sender's SSRC. */
+    uint32_t pkt_count;   /**< Successfully sent RTP packets. */
+    uint32_t octet_count; /**< Payload octets, including codec headers. */
+    uint32_t last_rtp_ts; /**< Timestamp of the last successful send, if any. */
+    bool has_sent;        /**< True after the first successful send. */
+} SmolRTSP_RtpSenderStats;
+
+/**
+ * Returns the sender statistics of @p self. Failed sends leave them unchanged.
+ *
+ * Check `has_sent` before using `last_rtp_ts`. The timestamp starts at zero,
+ * which is also a valid RTP timestamp, and the packet count can wrap to zero.
+ * For an RTCP Sender Report, map the report instant to the RTP clock with
+ * #SmolRTSP_RtpTransport_ts_from_sys_clock_us when using system-clock input.
+ *
+ * Callers must synchronize this read with sends on the same transport.
+ *
+ * @pre `self != NULL`
+ */
+SmolRTSP_RtpSenderStats SmolRTSP_RtpTransport_sender_stats(
+    const SmolRTSP_RtpTransport *self) SMOLRTSP_PRIV_MUST_USE;
+
+/**
  * Returns the Synchronization Source (SSRC) identifier used by @p self
  * on every RTP packet it sends.
  *
@@ -212,7 +238,8 @@ uint32_t SmolRTSP_RtpTransport_octet_count(SmolRTSP_RtpTransport *self)
 /**
  * Returns the RTP timestamp (already in the wire/clock-rate domain) that
  * was placed in the most recently transmitted RTP packet's header.
- * Zero if no packet has been transmitted yet.
+ * Zero if no packet has been transmitted yet. Use
+ * #SmolRTSP_RtpTransport_sender_stats to distinguish a sent timestamp of zero.
  *
  * Maps to the "RTP timestamp" field of an RTCP Sender Report
  * (RFC 3550 §6.4.1) — the SR must carry an RTP timestamp in the same
