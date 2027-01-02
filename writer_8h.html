@@ -288,6 +288,11 @@ Functions</h2></td></tr>
 <div class="line">    <span class="comment">/*                                                                         \</span></div>
 <div class="line"><span class="comment">     * Writes @p data into itself.                                             \</span></div>
 <div class="line"><span class="comment">     *                                                                         \</span></div>
+<div class="line"><span class="comment">     * If this writes only a part of an RTSP message, the library calls it     \</span></div>
+<div class="line"><span class="comment">     * again with the rest. Writing nothing of a non-empty @p data counts as   \</span></div>
+<div class="line"><span class="comment">     * an error. The TCP transport, in contrast, passes a whole interleaved    \</span></div>
+<div class="line"><span class="comment">     * frame and does not try again: writing only a part of it is an error.    \</span></div>
+<div class="line"><span class="comment">     *                                                                         \</span></div>
 <div class="line"><span class="comment">     * @param[in] data The slice of character data to write.                   \</span></div>
 <div class="line"><span class="comment">     *                                                                         \</span></div>
 <div class="line"><span class="comment">     * @return The number of bytes written or a negative value on error.       \</span></div>

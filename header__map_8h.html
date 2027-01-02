@@ -194,7 +194,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a7850401cbecbb52c9f7caf43da3f341f" id="r_a7850401cbecbb52c9f7caf43da3f341f"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7850401cbecbb52c9f7caf43da3f341f">SmolRTSP_HeaderMap_find</a> (const <a class="el" href="structSmolRTSP__HeaderMap.html">SmolRTSP_HeaderMap</a> *restrict self, CharSlice99 key, CharSlice99 *restrict value) SMOLRTSP_PRIV_MUST_USE</td></tr>
 <tr class="memdesc:a7850401cbecbb52c9f7caf43da3f341f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Finds a value associated with <code class="param">key</code> within <code class="param">self</code>.  <br /></td></tr>
 <tr class="memitem:a0e49c32470232b1fddf590fc7db5b483" id="r_a0e49c32470232b1fddf590fc7db5b483"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0e49c32470232b1fddf590fc7db5b483">SmolRTSP_HeaderMap_contains_key</a> (const <a class="el" href="structSmolRTSP__HeaderMap.html">SmolRTSP_HeaderMap</a> *restrict self, CharSlice99 key) SMOLRTSP_PRIV_MUST_USE</td></tr>
-<tr class="memdesc:a0e49c32470232b1fddf590fc7db5b483"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns whether <code class="param">key</code> is present in <code class="param">self</code>.  <br /></td></tr>
+<tr class="memdesc:a0e49c32470232b1fddf590fc7db5b483"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns whether <code class="param">key</code> is present in <code class="param">self</code>, ignoring case.  <br /></td></tr>
 <tr class="memitem:a81c386ff60caeb2cd873c70c9181e15d" id="r_a81c386ff60caeb2cd873c70c9181e15d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a81c386ff60caeb2cd873c70c9181e15d">SmolRTSP_HeaderMap_append</a> (<a class="el" href="structSmolRTSP__HeaderMap.html">SmolRTSP_HeaderMap</a> *restrict self, <a class="el" href="structSmolRTSP__Header.html">SmolRTSP_Header</a> h)</td></tr>
 <tr class="memdesc:a81c386ff60caeb2cd873c70c9181e15d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends a new header to a header map.  <br /></td></tr>
 <tr class="memitem:a10e57f424903edff069ddd4f66829a04" id="r_a10e57f424903edff069ddd4f66829a04"><td class="memItemLeft" align="right" valign="top">ssize_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a10e57f424903edff069ddd4f66829a04">SmolRTSP_HeaderMap_serialize</a> (const <a class="el" href="structSmolRTSP__HeaderMap.html">SmolRTSP_HeaderMap</a> *restrict self, SmolRTSP_Writer w) SMOLRTSP_PRIV_MUST_USE</td></tr>
@@ -289,7 +289,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Returns whether <code class="param">key</code> is present in <code class="param">self</code>. </p>
+<p>Returns whether <code class="param">key</code> is present in <code class="param">self</code>, ignoring case. </p>
 <dl class="section pre"><dt>Precondition</dt><dd><span class="tt">self != NULL</span> </dd></dl>
 
 </div>
@@ -345,6 +345,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Finds a value associated with <code class="param">key</code> within <code class="param">self</code>. </p>
+<p>Header names are compared case-insensitively, as RFC 2326 requires. If several headers match, the first one is taken.</p>
 <p>If <code class="param">key</code> has been found within <code class="param">self</code>, this function assigns <code class="param">value</code> to this key (no copying occurs) and returns <span class="tt">true</span>. Otherwise, returns <span class="tt">false</span> and <code class="param">value</code> remains unchanged.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -467,6 +468,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Attempts to parse a header. </p>
+<p>The case of <code class="param">key</code> is ignored.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">headers</td><td>The header map to search <code class="param">key</code> in. </td></tr>
