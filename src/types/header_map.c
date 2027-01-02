@@ -73,8 +73,9 @@ SmolRTSP_HeaderMap_parse(SmolRTSP_HeaderMap *restrict self, CharSlice99 input) {
     self->len = 0;
 
     while (true) {
-        if (CharSlice99_primitive_ends_with(
-                input, CharSlice99_from_str("\r"))) {
+        // Only the first half of the final CRLF has arrived. What follows the
+        // headers does not matter here: it can end with "\r", too.
+        if (CharSlice99_primitive_eq(input, CharSlice99_from_str("\r"))) {
             return SmolRTSP_ParseResult_partial();
         }
         if (CharSlice99_primitive_starts_with(input, SMOLRTSP_CRLF)) {
