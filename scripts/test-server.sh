@@ -20,7 +20,10 @@ bash scripts/test-server-ffmpeg.sh tcp &
 tcp_pid=$!
 bash scripts/test-server-ffmpeg.sh udp &
 udp_pid=$!
+bash scripts/test-server-ffmpeg-video.sh &
+video_pid=$!
 
 wait $tcp_pid
 wait $udp_pid
+wait $video_pid
 kill $server_pid

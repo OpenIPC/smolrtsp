@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
  - `SmolRTSP_RtpTransport_sender_stats` returns the SSRC, packet and octet counts, and last RTP timestamp in one call. Its `has_sent` flag distinguishes a timestamp of zero from a transport that has yet to send a packet successfully.
 
+### Fixed
+
+ - The example server sends everything it has buffered before it closes a connection whose media has ended ([#74](https://github.com/OpenIPC/smolrtsp/issues/74)). Over TCP, the last frame was always lost, together with any response waiting to be sent. A client that accepts no data for 10 seconds is disconnected.
+ - The example server refuses a malformed `Session` header, such as `42abc`, `-1` or a number that does not fit 64 bits, with 400 Bad Request ([#79](https://github.com/OpenIPC/smolrtsp/issues/79)). It used to take the leading digits, or a wrapped number, for the session ID. Parameters, as in `42;timeout=60`, are still ignored.
+
 ## 0.3.2 - 2027-01-01
 
 ### Fixed
