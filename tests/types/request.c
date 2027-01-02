@@ -72,7 +72,37 @@ TEST serialize_request(void) {
     PASS();
 }
 
+// A request is complete whatever follows it: the input may end in the middle of
+// a CRLF of the next one, or the body itself may end with "\r".
+TEST parse_request_followed_by_cr(void) {
+    SmolRTSP_Request request = SmolRTSP_Request_uninit();
+    const char *const first = "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n";
+
+    SmolRTSP_ParseResult ret = SmolRTSP_Request_parse(
+        &request, CharSlice99_from_str(
+                      "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n"
+                      "OPTIONS * RTSP/1.0\r"));
+    ASSERT(SmolRTSP_ParseResult_is_complete(ret));
+    match(ret) {
+        of(SmolRTSP_ParseResult_Success, status) match(*status) {
+            of(SmolRTSP_ParseStatus_Complete, offset)
+                ASSERT_EQ(strlen(first), *offset);
+            otherwise FAIL();
+        }
+        otherwise FAIL();
+    }
+
+    ret = SmolRTSP_Request_parse(
+        &request, CharSlice99_from_str(
+                      "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n"
+                      "Content-Length: 2\r\n\r\na\r"));
+    ASSERT(SmolRTSP_ParseResult_is_complete(ret));
+
+    PASS();
+}
+
 SUITE(types_request) {
     RUN_TEST(parse_request);
     RUN_TEST(serialize_request);
+    RUN_TEST(parse_request_followed_by_cr);
 }
