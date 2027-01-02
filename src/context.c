@@ -4,6 +4,7 @@
 #include <smolrtsp/types/response.h>
 
 #include "context_priv.h"
+#include "writer_priv.h"
 
 #include <assert.h>
 #include <errno.h>
@@ -108,7 +109,7 @@ void smolrtsp_respond_out_of_memory(SmolRTSP_Writer w, uint32_t cseq) {
     assert(len > 0 && (size_t)len < sizeof response);
 
     VCALL(w, lock);
-    const ssize_t ret = VCALL(w, write, CharSlice99_new(response, len));
+    const ssize_t ret = smolrtsp_write_all(w, CharSlice99_new(response, len));
     VCALL(w, unlock);
     (void)ret;
 }

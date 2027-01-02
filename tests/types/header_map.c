@@ -63,6 +63,30 @@ TEST find(void) {
     PASS();
 }
 
+TEST find_ignores_case(void) {
+    const SmolRTSP_HeaderMap map = SmolRTSP_HeaderMap_from_array({
+        {CharSlice99_from_str("content-LENGTH"), CharSlice99_from_str("10")},
+        {CharSlice99_from_str("X-@"), CharSlice99_from_str("1")},
+    });
+
+    CharSlice99 value;
+    ASSERT(
+        SmolRTSP_HeaderMap_find(&map, SMOLRTSP_HEADER_CONTENT_LENGTH, &value));
+    ASSERT(CharSlice99_primitive_eq(value, CharSlice99_from_str("10")));
+
+    // Only letters have a case: '@' and '`' differ by the same bit.
+    ASSERT(SmolRTSP_HeaderMap_contains_key(&map, CharSlice99_from_str("x-@")));
+    ASSERT(!SmolRTSP_HeaderMap_contains_key(&map, CharSlice99_from_str("X-`")));
+
+    // A prefix is not a match.
+    ASSERT(!SmolRTSP_HeaderMap_contains_key(
+        &map, CharSlice99_from_str("Content-Lengt")));
+    ASSERT(!SmolRTSP_HeaderMap_contains_key(
+        &map, CharSlice99_from_str("Content-Length2")));
+
+    PASS();
+}
+
 TEST contains_key(void) {
     const SmolRTSP_HeaderMap map = HEADER_MAP;
 
@@ -119,6 +143,7 @@ SUITE(types_header_map) {
     RUN_TEST(parse_header_map);
     RUN_TEST(serialize_header_map);
     RUN_TEST(find);
+    RUN_TEST(find_ignores_case);
     RUN_TEST(contains_key);
     RUN_TEST(append);
     RUN_TEST(is_full);
