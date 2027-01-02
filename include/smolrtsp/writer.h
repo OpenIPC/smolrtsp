@@ -24,6 +24,9 @@
     /*                                                                         \
      * Writes @p data into itself.                                             \
      *                                                                         \
+     * If this writes only a part of @p data, the library calls it again with  \
+     * the rest. Writing nothing of a non-empty @p data counts as an error.    \
+     *                                                                         \
      * @param[in] data The slice of character data to write.                   \
      *                                                                         \
      * @return The number of bytes written or a negative value on error.       \

@@ -1,6 +1,7 @@
 #include <smolrtsp/types/header_map.h>
 
 #include "../macros.h"
+#include "../writer_priv.h"
 #include "parsing.h"
 #include <smolrtsp/util.h>
 
@@ -16,13 +17,33 @@ SmolRTSP_HeaderMap SmolRTSP_HeaderMap_empty(void) {
     return self;
 }
 
+static char ascii_lower(char c) {
+    return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
+}
+
+// Header names are case-insensitive (RFC 2326, 4.2 refers to HTTP/1.1). Not
+// `strncasecmp`, which depends on the locale and stops at a null character.
+static bool header_name_eq(CharSlice99 lhs, CharSlice99 rhs) {
+    if (lhs.len != rhs.len) {
+        return false;
+    }
+
+    for (size_t i = 0; i < lhs.len; i++) {
+        if (ascii_lower(lhs.ptr[i]) != ascii_lower(rhs.ptr[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool SmolRTSP_HeaderMap_find(
     const SmolRTSP_HeaderMap *restrict self, CharSlice99 key,
     CharSlice99 *restrict value) {
     assert(self);
 
     for (size_t i = 0; i < self->len; i++) {
-        if (CharSlice99_primitive_eq(self->headers[i].key, key)) {
+        if (header_name_eq(self->headers[i].key, key)) {
             if (value != NULL) {
                 *value = self->headers[i].value;
             }
@@ -59,7 +80,7 @@ ssize_t SmolRTSP_HeaderMap_serialize(
         CHK_WRITE_ERR(result, SmolRTSP_Header_serialize(&self->headers[i], w));
     }
 
-    CHK_WRITE_ERR(result, VCALL(w, write, SMOLRTSP_CRLF));
+    CHK_WRITE_ERR(result, smolrtsp_write_all(w, SMOLRTSP_CRLF));
 
     return result;
 }

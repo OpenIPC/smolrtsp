@@ -54,6 +54,9 @@ SmolRTSP_HeaderMap SmolRTSP_HeaderMap_empty(void) SMOLRTSP_PRIV_MUST_USE;
 /**
  * Finds a value associated with @p key within @p self.
  *
+ * Header names are compared case-insensitively, as RFC 2326 requires. If
+ * several headers match, the first one is taken.
+ *
  * If @p key has been found within @p self, this function assigns @p value to
  * this key (no copying occurs) and returns `true`. Otherwise, returns `false`
  * and @p value remains unchanged.
@@ -70,7 +73,7 @@ bool SmolRTSP_HeaderMap_find(
     CharSlice99 *restrict value) SMOLRTSP_PRIV_MUST_USE;
 
 /**
- * Returns whether @p key is present in @p self.
+ * Returns whether @p key is present in @p self, ignoring case.
  *
  * @pre `self != NULL`
  */
@@ -136,7 +139,7 @@ bool SmolRTSP_HeaderMap_is_full(const SmolRTSP_HeaderMap *restrict self)
     SMOLRTSP_PRIV_MUST_USE;
 
 /**
- * Attempts to parse a header.
+ * Attempts to parse a header. The case of @p key is ignored.
  *
  * @param[in] headers The header map to search @p key in.
  * @param[in] key The header key to search for.

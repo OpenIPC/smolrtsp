@@ -6,7 +6,7 @@
     do {                                                                       \
         ssize_t CHK_WRITE_ERR_ret = call;                                      \
         if (CHK_WRITE_ERR_ret < 0) {                                           \
-            return result;                                                     \
+            return CHK_WRITE_ERR_ret;                                          \
         } else {                                                               \
             result += CHK_WRITE_ERR_ret;                                       \
         }                                                                      \

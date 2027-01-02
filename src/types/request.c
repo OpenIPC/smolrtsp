@@ -1,6 +1,7 @@
 #include <smolrtsp/types/request.h>
 
 #include "../macros.h"
+#include "../writer_priv.h"
 #include "parsing.h"
 #include <smolrtsp/util.h>
 
@@ -48,7 +49,7 @@ ssize_t SmolRTSP_Request_serialize(
 
     CHK_WRITE_ERR(result, SmolRTSP_HeaderMap_serialize(&self->header_map, w));
     if (!CharSlice99_is_empty(self->body)) {
-        CHK_WRITE_ERR(result, VCALL(w, write, self->body));
+        CHK_WRITE_ERR(result, smolrtsp_write_all(w, self->body));
     }
 
     return result;

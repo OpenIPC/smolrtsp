@@ -204,6 +204,23 @@ TEST transport_single_value_pairs(void) {
     PASS();
 }
 
+// The body of a request must not be left over, to be taken for the next
+// request, because the client spelled `Content-Length` in another case (issue
+// #80).
+TEST body_is_consumed_whatever_the_header_case(void) {
+    const CharSlice99 input = CharSlice99_from_str(
+        "DESCRIBE * RTSP/1.0\r\ncseq: 7\r\ncontent-length: 31\r\n\r\n"
+        "OPTIONS * RTSP/1.0\r\nCSeq: 8\r\n\r\n");
+
+    SmolRTSP_Request req = SmolRTSP_Request_uninit();
+    const SmolRTSP_ParseResult ret = SmolRTSP_Request_parse(&req, input);
+    ASSERT(SmolRTSP_ParseResult_is_complete(ret));
+    ASSERT_EQ_FMT((uint32_t)7, req.cseq, "%u");
+    ASSERT_EQ_FMT((size_t)31, req.body.len, "%zu");
+
+    PASS();
+}
+
 SUITE(security) {
     RUN_TEST(huge_header_value_does_not_crash);
     RUN_TEST(integer_fields_are_bounded);
@@ -212,5 +229,6 @@ SUITE(security) {
     RUN_TEST(request_ending_at_a_token_is_partial);
     RUN_TEST(unterminated_header_value_is_refused);
     RUN_TEST(content_length_is_bounded);
+    RUN_TEST(body_is_consumed_whatever_the_header_case);
     RUN_TEST(transport_single_value_pairs);
 }
